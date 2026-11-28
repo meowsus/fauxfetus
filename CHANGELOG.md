@@ -1,3 +1,7 @@
+# v3.1.5 - November 28, 2026
+
+- Add safeguards for v3.1.4 issues
+
 # v3.1.4 - November 28, 2026
 
 - 540 track's metadata fixed in an effort to strengthen long running playback
