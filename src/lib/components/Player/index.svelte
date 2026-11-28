@@ -147,10 +147,13 @@
 	}
 
 	function doNext(via: Via): void {
-		const data: PlayerDiagData = { kind: 'next', via };
+		// forcePlay rides on the app's belief that music is playing: a normal
+		// skip continues playback, and a skip out of a silently-parked dead
+		// source (wasPlaying is false on it) still resumes — see recovery note
+		const data: PlayerDiagData = { kind: 'next', via, force: isPlaying };
 		if (currentIndex != null) data.from = currentIndex;
 		logPlayerEvent('command', data);
-		player?.next(null, null, null);
+		player?.next(null, isPlaying, null);
 	}
 
 	function doJumpTo(index: number): void {
@@ -172,6 +175,7 @@
 	// ── Gapless5 callbacks → store sync ────────────────────────────────
 
 	function handlePlay(trackPath: string): void {
+		cancelRecovery();
 		logPlayerEvent('play', { track: trackPath });
 		const track = trackMap.get(trackPath);
 		const index = track ? $playerStore.playlist.indexOf(track) : (player?.getIndex() ?? -1);
@@ -185,12 +189,14 @@
 	}
 
 	function handlePause(trackPath: string): void {
+		cancelRecovery();
 		logPlayerEvent('pause', { track: trackPath });
 		playerStore.update((state) => ({ ...state, isPlaying: false }));
 		updateMediaSessionPlaybackState(false);
 	}
 
 	function handleStop(trackPath: string): void {
+		cancelRecovery();
 		logPlayerEvent('stop', { track: trackPath });
 		playerStore.update((state) => ({ ...state, isPlaying: false }));
 		updateMediaSessionPlaybackState(false);
@@ -198,6 +204,7 @@
 
 	function handleNext(fromPath: string, toPath: string): void {
 		logPlayerEvent('switch', { direction: 'next', from: fromPath, to: toPath });
+		scheduleRecovery('switch');
 		const fromTrack = trackMap.get(fromPath);
 		const fromIndex = fromTrack
 			? $playerStore.playlist.indexOf(fromTrack)
@@ -212,6 +219,7 @@
 
 	function handlePrev(fromPath: string, toPath: string): void {
 		logPlayerEvent('switch', { direction: 'prev', from: fromPath, to: toPath });
+		scheduleRecovery('switch');
 		const toTrack = trackMap.get(toPath);
 		const toIndex = toTrack ? $playerStore.playlist.indexOf(toTrack) : (player?.getIndex() ?? -1);
 
@@ -316,6 +324,45 @@
 		watchdogId = null;
 	}
 
+	// ── Dead-source recovery ──────────────────────────────────────────
+	// Evidence from the 2026-11-27 car log: a preload can fail with
+	// MEDIA_ELEMENT_ERROR (Chrome rejects the decode mid-file), the
+	// source latches into the engine's terminal Error state, and the
+	// next advance onto it parks the session SILENTLY — no play callback,
+	// no new error. Any later skip inherits the dead wasPlaying, so the
+	// ride stays mute until an app restart. The park signature is
+	// decidable: a switch/error landed, then neither a play nor a
+	// load-start follows within 2.5s while the app still believes it is
+	// playing. Any sign of life cancels the check; on fire, hop forward
+	// with forcePlay to the next healthy track.
+
+	const RECOVER_AFTER_MS = 2500;
+	let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function cancelRecovery(): void {
+		if (recoveryTimer !== null) {
+			clearTimeout(recoveryTimer);
+			recoveryTimer = null;
+		}
+	}
+
+	function scheduleRecovery(cause: 'error' | 'switch'): void {
+		cancelRecovery();
+		recoveryTimer = setTimeout(() => {
+			recoveryTimer = null;
+			if (!player) return;
+			// engine playing/starting (incl. queued play) or an honest
+			// user pause — not the park signature
+			if (player.isPlaying() || !isPlaying) return;
+			logPlayerEvent('recover', {
+				cause,
+				from: player.getTrack(),
+				index: player.getIndex()
+			});
+			player.next(null, true, null);
+		}, RECOVER_AFTER_MS);
+	}
+
 	// ── Media Session setup ────────────────────────────────────────────
 
 	function setupMediaSession(): void {
@@ -361,14 +408,17 @@
 			// through onplay/onpause alone — record every load/unload/error edge.
 			player.onerror = (trackPath, error) => {
 				logPlayerEvent('error', { track: trackPath, message: String(error) });
+				scheduleRecovery('error');
 			};
 			player.onunload = (trackPath) => {
 				logPlayerEvent('unload', { track: trackPath });
 			};
 			player.onloadstart = (trackPath) => {
+				cancelRecovery();
 				logPlayerEvent('load-start', { track: trackPath });
 			};
 			player.onload = (trackPath) => {
+				cancelRecovery();
 				logPlayerEvent('load', { track: trackPath });
 			};
 			player.onfinishedtrack = (trackPath) => {
@@ -387,6 +437,7 @@
 		return () => {
 			if (rafId !== null) cancelAnimationFrame(rafId);
 			stopDiagnosticsWatchdog();
+			cancelRecovery();
 			if (diagFeedbackTimer !== null) clearTimeout(diagFeedbackTimer);
 			player?.stop();
 			player?.removeAllTracks();

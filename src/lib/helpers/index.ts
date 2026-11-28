@@ -82,9 +82,10 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 
 /**
  * Start Radio Mode from anywhere (the navbar Radio button is the only
- * built-in trigger since the IA rework). No-ops when radio is already
- * running or still loading; otherwise samples a fresh playlist from the
- * client-side track cache — fetching /data/tracks.json once when the
+ * built-in trigger since the IA rework). No-ops while a radio session is
+ * actively playing or a cold-cache fetch is still loading — a paused or
+ * idle radio session re-samples; otherwise samples a fresh playlist from
+ * the client-side track cache — fetching /data/tracks.json once when the
  * cache is cold — and hands it to the Gapless5-backed actions.
  *
  * The store and actions are passed explicitly rather than read from
@@ -99,8 +100,10 @@ export async function startRadio(
 	playerStore: Writable<PlayerState>,
 	actions: PlayerActions
 ): Promise<void> {
-	const { isRadio, isLoading, allTracks } = get(playerStore);
-	if (isRadio || isLoading) return;
+	const { isRadio, isLoading, isPlaying, allTracks } = get(playerStore);
+	// active playback (or an in-flight cold-cache fetch) is protected; a
+	// paused/idle radio session re-samples so a dead session is escapable
+	if ((isRadio && isPlaying) || isLoading) return;
 
 	if (allTracks.length === 0) {
 		playerStore.update((state) => ({ ...state, isLoading: true }));
