@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { CheckOptions, DecodeCheckResult } from './decode';
 import { checkDecodes, ffmpegAvailable } from './decode';
 import type { PathMetadataTuple } from './types';
-import { readAudioMetadata } from './walk';
+import { findUnaccountedAudio, readAudioMetadata } from './walk';
 
 export interface ValidationFailure {
 	path: string;
@@ -132,8 +132,8 @@ export class Validator {
 	}
 
 	/**
-	 * Walk the audio directory, parse metadata, run the full validator, and
-	 * harden everything with a full ffmpeg decode pass (one process per
+	 * Walk the audio directory, parse metadata, run the full validator —
+	 * completeness gate plus full ffmpeg decode pass (one process per
 	 * file under a bounded pool — see `validateDeep`). Collects every
 	 * failure across every file (does not throw on first error). Returns
 	 * `{ checked, decoded, failures }`.
@@ -144,12 +144,14 @@ export class Validator {
 	}
 
 	/**
-	 * Walk the audio directory, parse metadata, and run validation (with
-	 * the ffmpeg decode pass) — all in one IO pass. Returns the walked
-	 * tuples *and* a `ValidationSummary` so callers that are about to do
-	 * something with the metadata (e.g. the data generator) can avoid a
-	 * second walk. Never throws — undecodable audio shows up as failures,
-	 * which is what keeps it out of the generated catalog.
+	 * Walk the audio directory, parse metadata, and run validation —
+	 * metadata checks, the ffmpeg decode pass, and the completeness gate —
+	 * all in one IO pass. Returns the walked tuples *and* a
+	 * `ValidationSummary` so callers that are about to do something with
+	 * the metadata (e.g. the data generator) can avoid a second walk.
+	 * Never throws — undecodable audio shows up as failures, which is what
+	 * keeps it out of the generated catalog; audio on disk that the walk
+	 * did not ingest fails the same way.
 	 */
 	static async readAndValidate(
 		readPath: string,
@@ -213,6 +215,11 @@ export class Validator {
 	 * own schedule. A missing ffmpeg binary is reported as a single
 	 * actionable failure rather than failing silently open.
 	 *
+	 * Also runs the completeness gate: audio files present on disk but not
+	 * ingested by the walk (non-mp3 audio inside the corpus tree, e.g. an
+	 * `.m4a` someone dropped in) are fatal failures — they would otherwise
+	 * silently vanish from the generated catalog.
+	 *
 	 * Collects every failure across every file. Never throws.
 	 */
 	static async validateDeep(
@@ -221,6 +228,23 @@ export class Validator {
 		checkOptions: CheckOptions = {}
 	): Promise<ValidationSummary> {
 		const failures = Validator.validate(tuples).failures;
+
+		// Completeness gate: anything audio-shaped on disk that the walk did
+		// not ingest would otherwise silently vanish from the catalog (the
+		// 2026-11-28 class of bug — a wrong-cased `.MP3` skipped untouched by
+		// the old case-sensitive filter). The walk ingests every `*.mp3` now,
+		// case-insensitively, so anything caught here is a non-mp3 audio file
+		// parked in the corpus tree. Fail loudly, naming every file.
+		const ingestedLower = new Set(tuples.map(([relativePath]) => relativePath.toLowerCase()));
+		for (const relativePath of await findUnaccountedAudio(readPath, ingestedLower)) {
+			failures.push({
+				path: relativePath,
+				error: new Error(
+					`Audio file on disk is not ingested by the walk (only *.mp3 files enter the catalog). ` +
+						`Convert it to mp3, or move it under _RETIRED/_DAMAGED if it is not catalog content, then re-run.`
+				)
+			});
+		}
 
 		if (!ffmpegAvailable()) {
 			failures.push({
@@ -360,7 +384,7 @@ export class Validator {
 	static printReport(summary: ValidationSummary, readPath?: string, out: Console = console): void {
 		const { checked, failures, decodeWarnings } = summary;
 
-		if (checked === 0) {
+		if (checked === 0 && failures.length === 0) {
 			out.log(`No .mp3 files found in ${readPath ?? '(unknown path)'} — nothing to validate.`);
 			return;
 		}

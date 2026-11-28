@@ -71,7 +71,7 @@ fauxfetus/
 │       ├── Validator.ts           # Validator class (mirrors DataGenerator shape) + static validate(tuples)
 │       ├── decode.ts              # ffmpeg decode sweep: fatal-exit gate + frame-damage warnings (bounded pool)
 │       ├── types.ts               # Shared PathMetadataTuple
-│       └── walk.ts                # readAudioMetadata(): klaw walker
+│       └── walk.ts                # readAudioMetadata(): klaw walker (*.mp3, case-insensitive) + findUnaccountedAudio(): completeness sweep
 ├── scripts/
 │   ├── build/                     # post-build steps
 │   │   └── patch-404-fallback.mjs #   patches build/404.html (title + <noscript> content, idempotent)
@@ -97,7 +97,7 @@ fauxfetus/
 
 ## Data Flow
 
-1. `pnpm validate:data` → runs `scripts/data/validate.ts` → `Validator` (in `@fauxfetus/data-validator`) walks `static/audio/`, parses metadata, and returns a `ValidationSummary` (collecting all errors, no throw-on-first); it also runs a full ffmpeg decode pass on every file — a non-zero ffmpeg exit gates the build, while recoverable frame damage (ffmpeg dropped frames, audio still plays) surfaces as non-gating warnings in the report
+1. `pnpm validate:data` → runs `scripts/data/validate.ts` → `Validator` (in `@fauxfetus/data-validator`) walks `static/audio/`, parses metadata, and returns a `ValidationSummary` (collecting all errors, no throw-on-first); it also runs a full ffmpeg decode pass on every file — a non-zero ffmpeg exit gates the build, while recoverable frame damage (ffmpeg dropped frames, audio still plays) surfaces as non-gating warnings in the report. A completeness gate in the same pass fails the build loudly when an audio-shaped file on disk was not ingested: the walk ingests `*.mp3` matched case-insensitively (outside `_RETIRED`/`_DAMAGED`), so anything else audio-looking (`.m4a`, `.wav`, a stray `track.MP3` from before the change, …) is a fatal error naming the file — closing the silent-skip class behind the thomas-jefferson catalog gap (2026-11-28)
 2. `pnpm generate:data` → runs `scripts/data/generate.ts` → `DataGenerator.create()` (in `@fauxfetus/data-generator`) calls `Validator.readAndValidate()` from `@fauxfetus/data-validator` as a constructor-time prerequisite. If any audio file is invalid, the full failure report is printed and an error is thrown; the generator object is never returned, so `run()` cannot be called. If validation passes, `run()` builds the catalog and writes JSON with no further validation.
 3. Outputs `static/data/catalog.json` and `static/data/tracks.json`
 4. At build time, `+page.server.ts` load functions call `readCatalog()` which reads `static/data/catalog.json`
