@@ -69,13 +69,14 @@ fauxfetus/
 │   └── src/
 │       ├── ApeTag.ts              # APEv2 tag ID enum
 │       ├── Validator.ts           # Validator class (mirrors DataGenerator shape) + static validate(tuples)
+│       ├── decode.ts              # ffmpeg decode sweep: fatal-exit gate + frame-damage warnings (bounded pool)
 │       ├── types.ts               # Shared PathMetadataTuple
 │       └── walk.ts                # readAudioMetadata(): klaw walker
 ├── scripts/
 │   ├── build/                     # post-build steps
 │   │   └── patch-404-fallback.mjs #   patches build/404.html (title + <noscript> content, idempotent)
 │   ├── data/generate.ts           # pnpm generate:data: runs DataGenerator
-│   ├── data/validate.ts           # pnpm validate:data: runs validateAudio
+│   ├── data/validate.ts           # pnpm validate:data: runs Validator (+ ffmpeg decode)
 │   ├── deploy.sh                  # Build + rsync deploy (site + dl/ sidecar)
 │   ├── release.sh                 # Version bump + release
 │   └── rip.ts                     # CD ripper CLI (see plans/cd-ripper-cli.md)
@@ -96,7 +97,7 @@ fauxfetus/
 
 ## Data Flow
 
-1. `pnpm validate:data` → runs `scripts/data/validate.ts` → `Validator` (in `@fauxfetus/data-validator`) walks `static/audio/`, parses metadata, and returns a `ValidationSummary` (collecting all errors, no throw-on-first)
+1. `pnpm validate:data` → runs `scripts/data/validate.ts` → `Validator` (in `@fauxfetus/data-validator`) walks `static/audio/`, parses metadata, and returns a `ValidationSummary` (collecting all errors, no throw-on-first); it also runs a full ffmpeg decode pass on every file — a non-zero ffmpeg exit gates the build, while recoverable frame damage (ffmpeg dropped frames, audio still plays) surfaces as non-gating warnings in the report
 2. `pnpm generate:data` → runs `scripts/data/generate.ts` → `DataGenerator.create()` (in `@fauxfetus/data-generator`) calls `Validator.readAndValidate()` from `@fauxfetus/data-validator` as a constructor-time prerequisite. If any audio file is invalid, the full failure report is printed and an error is thrown; the generator object is never returned, so `run()` cannot be called. If validation passes, `run()` builds the catalog and writes JSON with no further validation.
 3. Outputs `static/data/catalog.json` and `static/data/tracks.json`
 4. At build time, `+page.server.ts` load functions call `readCatalog()` which reads `static/data/catalog.json`
@@ -193,18 +194,18 @@ Invariants to keep when touching this area:
 
 ## Commands
 
-| Command              | Purpose                                         | When to run                       | Allowed?  |
-| -------------------- | ----------------------------------------------- | --------------------------------- | --------- |
-| `pnpm dev`           | Start dev server                                | n/a                               | No        |
-| `pnpm build`         | Production build to `./build/`                  | SSR/prerender changes, pre-deploy | Yes       |
-| `pnpm preview`       | Preview production build locally                | n/a                               | Yes       |
-| `pnpm check`         | Type-check with `svelte-check` + `tsc`          | After every code change           | Yes       |
-| `pnpm lint`          | Prettier check + ESLint                         | After every code change           | Yes       |
-| `pnpm format`        | Format all files with Prettier                  | After every code change           | Yes       |
-| `pnpm generate:data` | Regenerate catalog/tracks JSON from audio files | n/a                               | Yes       |
-| `pnpm validate:data` | Validate audio files against schema/format/tags | n/a                               | Yes       |
-| `pnpm deploy:build`  | Build + rsync to server                         | n/a                               | No, never |
-| `pnpm release`       | Version bump + release                          | n/a                               | No, never |
+| Command              | Purpose                                                         | When to run                       | Allowed?  |
+| -------------------- | --------------------------------------------------------------- | --------------------------------- | --------- |
+| `pnpm dev`           | Start dev server                                                | n/a                               | No        |
+| `pnpm build`         | Production build to `./build/`                                  | SSR/prerender changes, pre-deploy | Yes       |
+| `pnpm preview`       | Preview production build locally                                | n/a                               | Yes       |
+| `pnpm check`         | Type-check with `svelte-check` + `tsc`                          | After every code change           | Yes       |
+| `pnpm lint`          | Prettier check + ESLint                                         | After every code change           | Yes       |
+| `pnpm format`        | Format all files with Prettier                                  | After every code change           | Yes       |
+| `pnpm generate:data` | Regenerate catalog/tracks JSON from audio files                 | n/a                               | Yes       |
+| `pnpm validate:data` | Validate audio files against schema/format/tags + ffmpeg decode | n/a                               | Yes       |
+| `pnpm deploy:build`  | Build + rsync to server                                         | n/a                               | No, never |
+| `pnpm release`       | Version bump + release                                          | n/a                               | No, never |
 
 # Common Tasks
 

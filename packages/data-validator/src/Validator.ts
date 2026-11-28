@@ -1,6 +1,9 @@
 import type { IAudioMetadata } from 'music-metadata';
+import path from 'path';
 import { inspect } from 'util';
 import { z } from 'zod';
+import type { CheckOptions, DecodeCheckResult } from './decode';
+import { checkDecodes, ffmpegAvailable } from './decode';
 import type { PathMetadataTuple } from './types';
 import { readAudioMetadata } from './walk';
 
@@ -11,6 +14,17 @@ export interface ValidationFailure {
 
 export interface ValidationSummary {
 	checked: number;
+	/**
+	 * Number of files that went through the ffmpeg decode pass. Absent on
+	 * the synchronous metadata-only `validate` path (no decode runs there).
+	 */
+	decoded?: number;
+	/**
+	 * Files where ffmpeg decoded to completion (exit 0) but dropped damaged
+	 * frames — playable audio with real frame damage. Non-gating: the
+	 * report lists them, the exit code does not count them.
+	 */
+	decodeWarnings?: ValidationFailure[];
 	failures: ValidationFailure[];
 }
 
@@ -38,6 +52,46 @@ class FormatValidationError extends ValidationError {
 	constructor(path: string, message: string, tagTypes: string[]) {
 		super(path, `Format validation failed: ${message}`, tagTypes);
 	}
+}
+
+class DecodeValidationError extends ValidationError {
+	/**
+	 * `kind` picks the bullet wording: the fatal tier is reported as a
+	 * validation failure, the recoverable-damage tier as a warning.
+	 */
+	constructor(path: string, kind: 'failed' | 'warned', detail: string) {
+		super(path, `Decode ${kind === 'failed' ? 'validation failed' : 'warning'}: ${detail}`);
+	}
+}
+
+const stripFfmpegPrefix = (line: string) => line.replace(/^\[[^\]]*\]\s*/, '');
+
+const excerptFfmpeg = (stderr: string, maxLines = 2) =>
+	stderr
+		.trim()
+		.split('\n')
+		.map(stripFfmpegPrefix)
+		.filter(Boolean)
+		.slice(0, maxLines)
+		.join(' ┃ ')
+		.slice(0, 300);
+
+/** Fatal tier: the decoder gave up — the file does not survive a full decode. */
+function describeDecodeFailure({ exitCode, stderr }: DecodeCheckResult): string {
+	if (exitCode === null) {
+		return `ffmpeg could not be run (${stderr.trim() || 'unknown error'})`;
+	}
+
+	const excerpt = excerptFfmpeg(stderr);
+
+	return `ffmpeg exited ${exitCode}${excerpt ? `: ${excerpt}` : ''}`;
+}
+
+/** Warning tier: ffmpeg decoded the file by dropping the damaged frames. */
+function describeDecodeNoise({ stderr }: DecodeCheckResult): string {
+	return `recoverable frame damage — ffmpeg dropped frames while decoding: ${
+		excerptFfmpeg(stderr, 1) || 'none recorded'
+	}`;
 }
 
 class ApeTagValidationError extends ValidationError {
@@ -78,33 +132,39 @@ export class Validator {
 	}
 
 	/**
-	 * Walk the audio directory, parse metadata, and run the full validator.
-	 * Collects every failure across every file (does not throw on first
-	 * error). Returns `{ checked, failures }`.
+	 * Walk the audio directory, parse metadata, run the full validator, and
+	 * harden everything with a full ffmpeg decode pass (one process per
+	 * file under a bounded pool — see `validateDeep`). Collects every
+	 * failure across every file (does not throw on first error). Returns
+	 * `{ checked, decoded, failures }`.
 	 */
-	async run(): Promise<ValidationSummary> {
+	async run(checkOptions: CheckOptions = {}): Promise<ValidationSummary> {
 		const tuples = await readAudioMetadata(this.readPath);
-		return Validator.validate(tuples);
+		return Validator.validateDeep(tuples, this.readPath, checkOptions);
 	}
 
 	/**
-	 * Walk the audio directory, parse metadata, and run validation — all in
-	 * one IO pass. Returns the walked tuples *and* a `ValidationSummary` so
-	 * callers that are about to do something with the metadata (e.g. the
-	 * data generator) can avoid a second walk. Never throws.
+	 * Walk the audio directory, parse metadata, and run validation (with
+	 * the ffmpeg decode pass) — all in one IO pass. Returns the walked
+	 * tuples *and* a `ValidationSummary` so callers that are about to do
+	 * something with the metadata (e.g. the data generator) can avoid a
+	 * second walk. Never throws — undecodable audio shows up as failures,
+	 * which is what keeps it out of the generated catalog.
 	 */
 	static async readAndValidate(
-		readPath: string
+		readPath: string,
+		checkOptions: CheckOptions = {}
 	): Promise<{ tuples: PathMetadataTuple[]; summary: ValidationSummary }> {
 		const tuples = await readAudioMetadata(readPath);
-		const summary = Validator.validate(tuples);
+		const summary = await Validator.validateDeep(tuples, readPath, checkOptions);
 		return { tuples, summary };
 	}
 
 	/**
-	 * Validate pre-walked `path/metadata` tuples. Useful for callers that
-	 * already have the metadata in hand (e.g. `DataGenerator`) and want to
-	 * run the same checks without re-walking the directory.
+	 * Validate pre-walked `path/metadata` tuples — schema, format, and tag
+	 * checks only (synchronous, no audio decoding). The walk-based entry
+	 * points (`run`, `readAndValidate`, `validateDeep`) additionally run
+	 * the ffmpeg decode pass that catches files browsers cannot decode.
 	 *
 	 * Collects every failure across every file. Never throws — callers that
 	 * want a hard fail-fast gate should `throw summary.failures[0].error`
@@ -131,6 +191,71 @@ export class Validator {
 		}
 
 		return { checked: tuples.length, failures };
+	}
+
+	/**
+	 * Validate pre-walked tuples with the metadata checks *plus* a full
+	 * ffmpeg decode pass — every file is demuxed and decoded end to end.
+	 * `readPath` resolves the relative tuple paths to absolute paths for
+	 * the ffmpeg spawn; `checkOptions` carries the concurrency cap and the
+	 * optional progress hook (see `CheckOptions`).
+	 *
+	 * music-metadata tolerates files browsers reject (2026-11-27: a
+	 * mid-file-corrupt MP3 parsed cleanly but Chrome failed it with
+	 * MEDIA_ELEMENT_ERROR) — the decode pass is the gate against undecodable
+	 * audio reaching the catalog, in two tiers from that sweep's evidence:
+	 * a NON-zero ffmpeg exit (decoder gave up) is the loud-fail gate —
+	 * that class contains the car-incident file Chrome rejected outright.
+	 * Error-level output on a zero exit means ffmpeg dropped damaged frames
+	 * and kept going — real damage, but the audio plays (~13% of the legacy
+	 * catalog); those land in `decodeWarnings` instead of `failures`, so
+	 * the pipeline keeps working while the content owner re-rips on their
+	 * own schedule. A missing ffmpeg binary is reported as a single
+	 * actionable failure rather than failing silently open.
+	 *
+	 * Collects every failure across every file. Never throws.
+	 */
+	static async validateDeep(
+		tuples: PathMetadataTuple[],
+		readPath: string,
+		checkOptions: CheckOptions = {}
+	): Promise<ValidationSummary> {
+		const failures = Validator.validate(tuples).failures;
+
+		if (!ffmpegAvailable()) {
+			failures.push({
+				path: '(ffmpeg)',
+				error: new Error(
+					'ffmpeg is not available on PATH — decode validation requires it. Install ffmpeg (e.g. `apt install ffmpeg`, `brew install ffmpeg`) and re-run.'
+				)
+			});
+			return { checked: tuples.length, decoded: 0, decodeWarnings: [], failures };
+		}
+
+		const absPaths = tuples.map(([relativePath]) => path.join(readPath, relativePath));
+		const results = await checkDecodes(absPaths, checkOptions);
+		const decodeWarnings: ValidationFailure[] = [];
+
+		for (const [index, result] of results.entries()) {
+			const [relativePath] = tuples[index];
+			if (result.ok) {
+				if (result.stderr !== '') {
+					// ffmpeg finished (exit 0) but dropped damaged frames along the
+					// way — playable audio, tracked as a non-gating warning tier
+					decodeWarnings.push({
+						path: relativePath,
+						error: new DecodeValidationError(relativePath, 'warned', describeDecodeNoise(result))
+					});
+				}
+				continue;
+			}
+			failures.push({
+				path: relativePath,
+				error: new DecodeValidationError(relativePath, 'failed', describeDecodeFailure(result))
+			});
+		}
+
+		return { checked: tuples.length, decoded: results.length, decodeWarnings, failures };
 	}
 
 	private static validateSchema(path: string, metadata: IAudioMetadata): void {
@@ -233,7 +358,7 @@ export class Validator {
 	 * otherwise it can be omitted.
 	 */
 	static printReport(summary: ValidationSummary, readPath?: string, out: Console = console): void {
-		const { checked, failures } = summary;
+		const { checked, failures, decodeWarnings } = summary;
 
 		if (checked === 0) {
 			out.log(`No .mp3 files found in ${readPath ?? '(unknown path)'} — nothing to validate.`);
@@ -241,32 +366,47 @@ export class Validator {
 		}
 
 		if (failures.length === 0) {
-			out.log(`✓ Validated ${checked} track${checked === 1 ? '' : 's'}.`);
-			return;
+			const clean =
+				typeof summary.decoded === 'number' && (decodeWarnings?.length ?? 0) === 0
+					? ' — all decoded cleanly by ffmpeg'
+					: '';
+			out.log(`✓ Validated ${checked} track${checked === 1 ? '' : 's'}${clean}.`);
+		} else {
+			const grouped = new Map<string, Error[]>();
+			for (const { path: filePath, error } of failures) {
+				if (!grouped.has(filePath)) grouped.set(filePath, []);
+				grouped.get(filePath)!.push(error);
+			}
+
+			out.error(
+				`✗ Found ${failures.length} error${failures.length === 1 ? '' : 's'} across ${grouped.size} file${grouped.size === 1 ? '' : 's'}:`
+			);
+			for (const [filePath, fileErrors] of grouped) {
+				out.error(`\n  ${filePath}`);
+				for (const error of fileErrors) {
+					// `ValidationError` prepends the file path as the first line of
+					// `error.message`, but we already print it as the group header
+					// above — drop the duplicate so it doesn't eat the line budget.
+					// Without this, `Schema validation failed:` would be the only line
+					// shown and the actual Zod error (which lives on the *next* line)
+					// would be cut off, producing a blank-looking report.
+					const lines = error.message.split('\n');
+					if (lines[0] === filePath) lines.shift();
+					const message = lines.join('\n    ');
+					out.error(`    - ${message}`);
+				}
+			}
 		}
 
-		const grouped = new Map<string, Error[]>();
-		for (const { path: filePath, error } of failures) {
-			if (!grouped.has(filePath)) grouped.set(filePath, []);
-			grouped.get(filePath)!.push(error);
-		}
-
-		out.error(
-			`✗ Found ${failures.length} error${failures.length === 1 ? '' : 's'} across ${grouped.size} file${grouped.size === 1 ? '' : 's'}:`
-		);
-		for (const [filePath, fileErrors] of grouped) {
-			out.error(`\n  ${filePath}`);
-			for (const error of fileErrors) {
-				// `ValidationError` prepends the file path as the first line of
-				// `error.message`, but we already print it as the group header
-				// above — drop the duplicate so it doesn't eat the line budget.
-				// Without this, `Schema validation failed:` would be the only line
-				// shown and the actual Zod error (which lives on the *next* line)
-				// would be cut off, producing a blank-looking report.
+		if (decodeWarnings && decodeWarnings.length > 0) {
+			const n = decodeWarnings.length;
+			out.warn(
+				`⚠ ${n} track${n === 1 ? '' : 's'} decode with recoverable frame errors — ffmpeg dropped the damaged frames, so the audio plays, but the damage is real (re-rip candidates):`
+			);
+			for (const { path: filePath, error } of decodeWarnings) {
 				const lines = error.message.split('\n');
 				if (lines[0] === filePath) lines.shift();
-				const message = lines.join('\n    ');
-				out.error(`    - ${message}`);
+				out.warn(`\n  ${filePath}\n    - ${lines.join('\n    ')}`);
 			}
 		}
 	}
