@@ -3,12 +3,13 @@ import klaw from 'klaw';
 import { parseBuffer, type IAudioMetadata } from 'music-metadata';
 import path from 'path';
 
-const SKIP_DIR_PATTERN = /^_RETIRED/;
+const SKIP_DIR_PATTERN = /^(?:_RETIRED|_DAMAGED)/;
 
 /**
- * Walk `readPath` for `.mp3` files (skipping `_RETIRED` directories) and
- * parse metadata. Returns the raw tuples so callers can do something other
- * than validate (e.g. generate catalog data from the same source).
+ * Walk `readPath` for `.mp3` files (skipping `_RETIRED` and `_DAMAGED`
+ * directories) and parse metadata. Returns the raw tuples so callers can do
+ * something other than validate (e.g. generate catalog data from the same
+ * source).
  */
 export async function readAudioMetadata(
 	readPath: string

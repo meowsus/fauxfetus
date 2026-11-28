@@ -12,6 +12,11 @@ pnpm generate:data
 
 pnpm build
 
+# audio/_DAMAGED/ is the local-only forensic archive of healed-audio originals
+# (see static/audio/_DAMAGED/README.md); SvelteKit copies it into build/, so
+# prune it before rsync keeps it out of the live site.
+rm -rf build/audio/_DAMAGED
+
 # '/dl/' exclusion shields the server-side sidecar + its generated zip
 # cache from --delete (see plans/audio-downloads.md + server/README.md).
 rsync -avzh --delete --exclude '/dl/' build/ meowsus@fauxfetus.net:fauxfetus.net/

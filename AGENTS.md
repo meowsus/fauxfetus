@@ -86,7 +86,7 @@ fauxfetus/
 │       ├── .htaccess              #   No indexes; /dl/{artistSlug}/{albumSlug}/ → index.php
 │       └── cache/.htaccess        #   dl/cache/ exists only on the server (rsync-excluded)
 ├── static/
-│   ├── audio/                     # Source MP3 files (input to generator)
+│   ├── audio/                     # Source MP3 files (input to generator; _RETIRED/ + _DAMAGED/ skipped by the walk)
 │   ├── data/                      # Generated: catalog.json, tracks.json, search-index.json
 │   ├── fonts/                     # Self-hosted woff2: Instrument Serif + Space Grotesk (latin)
 │   └── icons/                     # PWA icons (dark tiles), mark.svg (header), favicon.svg (theme-aware)
