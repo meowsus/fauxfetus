@@ -1,16 +1,20 @@
+# v3.1.4 - November 28, 2026
+
+- 540 track's metadata fixed in an effort to strengthen long running playback
+- Stripped useless track artwork from track metadata, delivering 21.8mb less over the wire
+- Fix Furrrrrrr's Presidents album
+
 # v3.1.3 - November 27, 2026
 
 - Bump dependencies across the board
 
 # v3.1.2 - November 27, 2026
 
-Robot authored:
-
-- Precache diet: install set down 52%, stops the /.htaccess 403 on every install
-- Data JSONs (radio queue, search index) served network-first — no stale pinning on deploys that skip the version bump
-- Apache Cache-Control: hashed css/js immutable, service worker & version.json no-cache
-- SW cache name now hashes the install set itself: purges when the contract changes, zero manual -rN busters to remember
-- Fetch handler opens the cache once per request; theme-color meta for browser chrome
+- Precache diet for service worker reduced install by 52%
+- Network-first service of radio queue & search index JSON files
+- Immutable css/js hashing, service worker & version.json no-cache
+- Cache versioning based on build hash
+- Theme-color fix for installable app
 
 # v3.1.1 - November 26, 2026
 
