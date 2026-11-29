@@ -2,10 +2,15 @@
 /**
  * Album-zip sidecar endpoint for www.fauxfetus.net.
  *
- * GET /dl/?a={artistSlug}&b={albumSlug}
+ * GET /dl/{artistSlug}/{albumSlug}/   (artist's own album: ?a=&b=)
+ * GET /dl/{compSlug}/                 (first-class comp/split: ?c=)
  *
- * Validates the pair against the deployed data/catalog.json, then:
- *   - cache hit:  302 to /dl/cache/{artistSlug}--{albumSlug}--{hash8}.zip
+ * Validates the selection against the deployed data/catalog.json (shape:
+ * {artists, compilations}; comp/split releases live only under
+ * `compilations`, one record per release), then:
+ *   - cache hit:  302 to /dl/cache/{name}--{hash8}.zip, where {name} is
+ *                 `{artistSlug}--{albumSlug}` for artist albums and
+ *                 `c--{compSlug}` for comps/splits
  *                 (Apache serves the static file directly: Range/resume
  *                 support, no PHP worker held while the client downloads)
  *   - cache miss: builds the zip into cache/tmp-* with ZipArchive (STORE
@@ -36,6 +41,9 @@ const CACHE_DIR = __DIR__ . '/cache';
 const TMP_PREFIX = 'tmp-';
 const TMP_MAX_AGE = 3600;
 const VERSION_HEX_LEN = 8;
+
+/** Slug charset shared by every sidecar selector param. */
+const SLUG_RE = '/^[a-z0-9-]{1,120}$/';
 
 header('Content-Type: text/plain; charset=utf-8');
 header('Cache-Control: no-store');
@@ -95,11 +103,21 @@ if (!class_exists('ZipArchive')) {
 
 $artistSlug = isset($_GET['a']) ? (string) $_GET['a'] : '';
 $albumSlug = isset($_GET['b']) ? (string) $_GET['b'] : '';
-if (
-	!preg_match('/^[a-z0-9-]{1,120}$/', $artistSlug)
-	|| !preg_match('/^[a-z0-9-]{1,120}$/', $albumSlug)
+$compSlug = isset($_GET['c']) ? (string) $_GET['c'] : '';
+
+if ($compSlug !== '') {
+	// First-class comp/split selection: /dl/{compSlug}/ -> index.php?c=...
+	if ($artistSlug !== '' || $albumSlug !== '') {
+		fail(400, 'bad params: pick either ?c={compSlug} or ?a={artistSlug}&b={albumSlug}, not both');
+	}
+	if (!preg_match(SLUG_RE, $compSlug)) {
+		fail(400, 'bad params: expected /dl/{compSlug} (comp/split zip)');
+	}
+} elseif (
+	!preg_match(SLUG_RE, $artistSlug)
+	|| !preg_match(SLUG_RE, $albumSlug)
 ) {
-	fail(400, 'bad params: expected /dl/?a={artistSlug}&b={albumSlug}');
+	fail(400, 'bad params: expected /dl/{artistSlug}/{albumSlug} or /dl/{compSlug}');
 }
 
 $catalogJson = @file_get_contents(CATALOG_JSON);
@@ -111,32 +129,66 @@ if (!is_array($catalog)) {
 	fail(500, 'catalog malformed');
 }
 
-// Find the requested album via the artistSlug/albumSlug pair (globally
-// unique in the catalog; bare album slugs collide across artists).
-$artist = null;
-$album = null;
-foreach ($catalog as $candidateArtist) {
-	if (($candidateArtist['slug'] ?? null) !== $artistSlug) {
-		continue;
-	}
-	foreach ($candidateArtist['albums'] ?? [] as $candidateAlbum) {
-		if (($candidateAlbum['slug'] ?? null) === $albumSlug) {
-			$artist = $candidateArtist;
-			$album = $candidateAlbum;
-			break 2;
+// Resolve the requested release and derive everything the shared zip
+// pipeline below needs: track list, zip entry folder name, cache-file
+// prefix, and an identity string for human-facing errors.
+$trackList = [];
+$zipFolder = '';
+$prefix = '';
+$identity = '';
+if ($compSlug !== '') {
+	$release = null;
+	foreach ($catalog['compilations'] ?? [] as $candidate) {
+		if (($candidate['slug'] ?? null) === $compSlug) {
+			$release = $candidate;
+			break;
 		}
 	}
-}
-if ($artist === null || $album === null) {
-	fail(404, 'unknown album');
+	if ($release === null) {
+		fail(404, 'unknown compilation');
+	}
+	$trackList = $release['tracks'] ?? [];
+	// Artist-anonymous: the zip is the release, not any one performer.
+	$zipFolder = sanitizeFolderName((string) ($release['name'] ?? $compSlug));
+	$prefix = 'c--' . $compSlug . '--';
+	$identity = $compSlug;
+} else {
+	// Find the requested album via the artistSlug/albumSlug pair (globally
+	// unique in the catalog; bare album slugs collide across artists).
+	$artist = null;
+	$album = null;
+	foreach ($catalog['artists'] ?? [] as $candidateArtist) {
+		if (($candidateArtist['slug'] ?? null) !== $artistSlug) {
+			continue;
+		}
+		foreach ($candidateArtist['albums'] ?? [] as $candidateAlbum) {
+			if (($candidateAlbum['slug'] ?? null) === $albumSlug) {
+				$artist = $candidateArtist;
+				$album = $candidateAlbum;
+				break 2;
+			}
+		}
+	}
+	if ($artist === null || $album === null) {
+		fail(404, 'unknown album');
+	}
+	$trackList = $album['tracks'] ?? [];
+	$zipFolder = sanitizeFolderName(
+		(string) ($artist['name'] ?? $artistSlug) . ' - ' . (string) ($album['name'] ?? $albumSlug)
+	);
+	$prefix = $artistSlug . '--' . $albumSlug . '--';
+	$identity = $artistSlug . '/' . $albumSlug;
 }
 
 // Ordered, de-duplicated file list, re-validated defensively even though
 // the catalog is build-generated: fail loudly rather than zip a malicious
-// or malformed path.
+// or malformed path. Zip entry names carry only the basename, so two
+// different files sharing one would silently lose a track in the archive
+// — treat that as a catalog bug.
 $relFiles = [];
 $seenUrls = [];
-foreach ($album['tracks'] ?? [] as $track) {
+$seenBasenames = [];
+foreach ($trackList as $track) {
 	$rel = (string) ($track['audioUrl'] ?? '');
 	if (isset($seenUrls[$rel])) {
 		continue; // same audioUrl repeated on an album: archive the file once
@@ -152,10 +204,15 @@ foreach ($album['tracks'] ?? [] as $track) {
 		fail(500, 'malformed audioUrl in catalog: ' . basename($rel));
 	}
 	$seenUrls[$rel] = true;
+	$base = basename($rel);
+	if (isset($seenBasenames[$base])) {
+		fail(500, 'duplicate zip entry name in catalog: ' . $base);
+	}
+	$seenBasenames[$base] = true;
 	$relFiles[] = $rel;
 }
 if (count($relFiles) === 0) {
-	fail(404, 'album has no tracks');
+	fail(404, 'selected release has no tracks');
 }
 
 // All-or-nothing: refuse with a retry hint rather than caching a partial
@@ -163,7 +220,7 @@ if (count($relFiles) === 0) {
 foreach ($relFiles as $rel) {
 	if (!is_file(AUDIO_DIR . '/' . $rel)) {
 		fail(503, 'album audio temporarily unavailable (deploy in progress?); try again shortly: '
-			. $artistSlug . '/' . $albumSlug . ': ' . $rel);
+			. $identity . ': ' . $rel);
 	}
 }
 
@@ -182,7 +239,6 @@ foreach ($relFiles as $rel) {
 }
 $version = substr(hash('sha256', $hashSource), 0, VERSION_HEX_LEN);
 
-$prefix = $artistSlug . '--' . $albumSlug . '--';
 $baseName = $prefix . $version . '.zip';
 $finalPath = CACHE_DIR . '/' . $baseName;
 $finalUrl = '/dl/cache/' . $baseName;
@@ -207,9 +263,6 @@ foreach (glob(CACHE_DIR . '/' . TMP_PREFIX . '*.zip') ?: [] as $tmpPath) {
 	}
 }
 
-$zipFolder = sanitizeFolderName(
-	(string) ($artist['name'] ?? $artistSlug) . ' - ' . (string) ($album['name'] ?? $albumSlug)
-);
 $tmpPath = CACHE_DIR . '/' . TMP_PREFIX . uniqid('', true) . '.zip';
 if (!isCachePath($tmpPath)) {
 	fail(500, 'internal tmp path error');

@@ -1,6 +1,9 @@
 # Album-zip sidecar directory.
 Options -Indexes
 
+# /dl/{compSlug}/ -> index.php?c=...   (first-class comp/split zips;
+# one segment, artist-anonymous, cache names c--{compSlug}--{ver}.zip)
+#
 # /dl/{artistSlug}/{albumSlug}/ -> index.php?a=...&b=...
 # (The SvelteKit side links with resolve()'d path URLs; queries are
 # avoided entirely because they play poorly with route paths.)
@@ -8,5 +11,6 @@ Options -Indexes
 	RewriteEngine On
 	RewriteCond %{REQUEST_FILENAME} !-f
 	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteRule ^([a-z0-9-]+)/?$ index.php?c=$1 [L]
 	RewriteRule ^([a-z0-9-]+)/([a-z0-9-]+)/?$ index.php?a=$1&b=$2 [L]
 </IfModule>
