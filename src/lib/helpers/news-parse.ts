@@ -35,17 +35,19 @@ function requireString(value: unknown, detail: string, file: string): string {
 	return value.trim();
 }
 
+/** Unknown-key rejection with the file named, so the offending post is
+ *  findable without bisecting content/news. Callers pre-guard that at least
+ *  one unknown key exists (an empty `unknown` list reads as a typo'd call). */
 function unknownKeysError(
+	file: string,
+	what: string,
 	record: Record<string, unknown>,
-	allowed: string[],
-	detail: string
+	allowed: string[]
 ): Error {
 	const unknown = Object.keys(record).filter((key) => !allowed.includes(key));
 	return malformed(
-		detail,
-		unknown.length > 0
-			? `unknown key(s) "${unknown.join('", "')}" (expected only: ${allowed.join(', ')})`
-			: detail
+		file,
+		`${what}: unknown key(s) "${unknown.join('", "')}" (expected only: ${allowed.join(', ')})`
 	);
 }
 
@@ -69,8 +71,11 @@ function parseMusicEntry(item: unknown, entryIndex: number, file: string): NewsM
 		throw malformed(file, `music[${entryIndex}] must be an object with at least "artist"`);
 	}
 	const entry = item as Record<string, unknown>;
-	const entryError = unknownKeysError(entry, ['artist', 'albums'], `music[${entryIndex}]`);
-	if (Object.keys(entry).some((key) => key !== 'artist' && key !== 'albums')) throw entryError;
+	// At least one key is unknown here (see the guard): the error cannot fire
+	// on a compliant entry.
+	if (Object.keys(entry).some((key) => key !== 'artist' && key !== 'albums')) {
+		throw unknownKeysError(file, `music[${entryIndex}]`, entry, ['artist', 'albums']);
+	}
 
 	const parsed: NewsMusicEntry = {
 		artist: requireString(entry['artist'], `music[${entryIndex}] requires an "artist" slug`, file)
@@ -94,7 +99,7 @@ function parseFrontmatter(data: unknown, file: string): { title: string; music: 
 	}
 	const record = data as Record<string, unknown>;
 	if (Object.keys(record).some((key) => key !== 'title' && key !== 'music')) {
-		throw unknownKeysError(record, ['title', 'music'], 'frontmatter');
+		throw unknownKeysError(file, 'frontmatter', record, ['title', 'music']);
 	}
 
 	const title = requireString(record['title'], 'frontmatter requires a non-empty "title"', file);
