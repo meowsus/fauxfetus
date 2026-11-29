@@ -15,15 +15,15 @@
 
 <header>
 	{#if page.url.pathname !== '/'}
-		<a class="mark" href={resolve('/')} aria-label="Faux Fetus home">
-			<img src={asset('icons/mark.svg')} alt="" width="350" height="300" decoding="async" />
+		<a class="mark" aria-label="Faux Fetus home" href={resolve('/')}>
+			<img alt="" decoding="async" height="300" src={asset('icons/mark.svg')} width="350" />
 		</a>
 	{/if}
 	<nav aria-label="Main">
 		<ul>
 			<li><a href={resolve('artists/')}>Artists ({page.data['artistCount']})</a></li>
 			<li><a href={resolve('news/')}>News</a></li>
-			<li><button type="button" onclick={handleRadioStart}>Radio</button></li>
+			<li><button onclick={handleRadioStart} type="button">Radio</button></li>
 		</ul>
 	</nav>
 	<Search />

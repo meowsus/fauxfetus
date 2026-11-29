@@ -393,47 +393,47 @@
 
 <svelte:document onpointerdown={handleDocumentPointerdown} />
 
-<div role="search" bind:this={searchRegion}>
+<div bind:this={searchRegion} role="search">
 	<label class="vh" for="site-search">Search</label>
 	<svg
-		width="15"
-		height="15"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
 		aria-hidden="true"
+		fill="none"
+		height="15"
+		stroke="currentColor"
+		stroke-linecap="round"
+		stroke-width="2"
+		viewBox="0 0 24 24"
+		width="15"
 	>
 		<circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
 	</svg>
 	<input
-		id="site-search"
-		type="search"
-		autocomplete="off"
-		placeholder="search anything"
-		aria-controls="search-results"
 		bind:this={searchField}
-		bind:value={query}
+		id="site-search"
+		aria-controls="search-results"
+		autocomplete="off"
 		onfocus={handleFieldFocus}
 		oninput={handleFieldInput}
 		onkeydown={handleFieldKeydown}
+		placeholder="search anything"
+		type="search"
+		bind:value={query}
 	/>
 
 	{#if statusText && !dismissed}
-		<p role="status" class={search.list.length ? 'vh' : 'status'}>{statusText}</p>
+		<p class={search.list.length ? 'vh' : 'status'} role="status">{statusText}</p>
 	{/if}
 
 	{#if search.list.length && !dismissed}
-		<ol id="search-results" aria-label="Search results" bind:this={resultsList}>
+		<ol bind:this={resultsList} id="search-results" aria-label="Search results">
 			{#each search.list.slice(0, search.strongCount) as entry (entryKey(entry))}
 				<li>
 					<small>{entry.type}</small>
 					<a
 						href={resolve(entryHref(entry))}
-						title={entryLabel(entry)}
-						onkeydown={handleResultsKeydown}
 						onclick={closeResults}
+						onkeydown={handleResultsKeydown}
+						title={entryLabel(entry)}
 					>
 						{entryLabel(entry)}
 					</a>
@@ -447,9 +447,9 @@
 					<small>{entry.type}</small>
 					<a
 						href={resolve(entryHref(entry))}
-						title={entryLabel(entry)}
-						onkeydown={handleResultsKeydown}
 						onclick={closeResults}
+						onkeydown={handleResultsKeydown}
+						title={entryLabel(entry)}
 					>
 						{entryLabel(entry)}
 					</a>

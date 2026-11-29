@@ -45,10 +45,10 @@
 <svelte:head>
 	<title>{pageTitle}</title>
 	<meta name="description" content={pageDescription} />
-	<link rel="canonical" href={pageUrl} />
-	<meta property="article:published_time" content={data.post.date} />
+	<link href={pageUrl} rel="canonical" />
+	<meta content={data.post.date} property="article:published_time" />
 	{#each Object.entries(ogTags) as [property, content] (property)}
-		<meta {property} {content} />
+		<meta {content} {property} />
 	{/each}
 </svelte:head>
 
@@ -75,7 +75,7 @@
 
 {#if data.post.music.length > 0}
 	<section aria-labelledby="h-music">
-		<h2 class="lbl" id="h-music">New in the catalog</h2>
+		<h2 id="h-music" class="lbl">New in the catalog</h2>
 		<ul class="music">
 			{#each data.post.music as group (group.artistSlug)}
 				<li>

@@ -63,9 +63,9 @@
 <svelte:head>
 	<title>{pageTitle}</title>
 	<meta name="description" content={pageDescription} />
-	<link rel="canonical" href={pageUrl} />
+	<link href={pageUrl} rel="canonical" />
 	{#each Object.entries(ogTags) as [property, content] (property)}
-		<meta {property} {content} />
+		<meta {content} {property} />
 	{/each}
 </svelte:head>
 
@@ -88,13 +88,13 @@
 </div>
 
 <section aria-labelledby="h-albums">
-	<h2 class="lbl" id="h-albums">Albums</h2>
+	<h2 id="h-albums" class="lbl">Albums</h2>
 	<AlbumList albums={data.artist.albums} />
 </section>
 
 {#if data.recommendedArtists.length > 0}
 	<section class="afterthought" aria-labelledby="h-related">
-		<h2 class="cap dim" id="h-related">Related artists</h2>
+		<h2 id="h-related" class="cap dim">Related artists</h2>
 		<RelatedArtistList artists={data.recommendedArtists} />
 	</section>
 {/if}

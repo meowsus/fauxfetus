@@ -60,9 +60,9 @@
 <svelte:head>
 	<title>{pageTitle}</title>
 	<meta name="description" content={pageDescription} />
-	<link rel="canonical" href={pageUrl} />
+	<link href={pageUrl} rel="canonical" />
 	{#each Object.entries(ogTags) as [property, content] (property)}
-		<meta {property} {content} />
+		<meta {content} {property} />
 	{/each}
 </svelte:head>
 
@@ -80,8 +80,8 @@
 			rel="external" links, which silences the [404] GET build spam. -->
 		<a
 			class="dl"
-			href={asset(zipPath as Parameters<typeof asset>[0])}
 			download
+			href={asset(zipPath as Parameters<typeof asset>[0])}
 			rel="nofollow external"
 		>
 			download zip ↓

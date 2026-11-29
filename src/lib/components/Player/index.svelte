@@ -34,7 +34,7 @@
 	 * Map from audio URL path (as known by Gapless5) back to our Track object.
 	 * Keeps our playlist data in sync with Gapless5's internal track list.
 	 */
-	let trackMap = new SvelteMap<string, Track>();
+	const trackMap = new SvelteMap<string, Track>();
 
 	const currentTrack = $derived.by(() => {
 		const { currentTrackIndex, playlist } = $playerStore;
@@ -581,11 +581,11 @@
 	onkeydown={(e: KeyboardEvent) => {
 		if (e.key === 'Escape') queueOpen = false;
 	}}
-	ononline={() => {
-		logPlayerEvent('network', { state: 'online' });
-	}}
 	onoffline={() => {
 		logPlayerEvent('network', { state: 'offline' });
+	}}
+	ononline={() => {
+		logPlayerEvent('network', { state: 'online' });
 	}}
 />
 
@@ -599,39 +599,39 @@
 {#if currentTrack}
 	<div class="dock">
 		<aside
-			class="player"
-			aria-label="Now playing"
-			class:expanded={queueOpen}
-			style="--p: {progress}%"
 			bind:this={plateEl}
+			style="--p: {progress}%"
+			class="player"
+			class:expanded={queueOpen}
+			aria-label="Now playing"
 		>
 			<div class="queue-slot">
-				<div class="queue" id="player-queue" role="region" aria-label="Queue">
+				<div id="player-queue" class="queue" aria-label="Queue" role="region">
 					<p class="q-head cap">
 						<span>
 							Queue&nbsp;<span class="tnum">{(currentIndex ?? 0) + 1} / {playlist.length}</span>
 						</span>
 						<button
-							type="button"
 							class="diag"
 							aria-label="Copy player diagnostics"
 							onclick={copyDiagnostics}
+							type="button"
 						>
 							{diagFeedback ?? 'log'}
 						</button>
 					</p>
-					<div class="queue-scroll" bind:this={scrollEl}>
+					<div bind:this={scrollEl} class="queue-scroll">
 						<ol>
 							{#each playlist as qTrack, i (getAudioUrl(qTrack))}
 								{@const current = i === currentIndex}
 								{@const upcoming = i === (currentIndex ?? -1) + 1}
 								<li class:current class:past={!current && i < (currentIndex ?? -1)}>
 									<button
-										type="button"
 										aria-current={current ? 'true' : undefined}
 										onclick={() => {
 											$playerActionsStore.jumpTo(i);
 										}}
+										type="button"
 									>
 										<span class="no tnum">{i + 1}</span>
 										<span class="qmain">
@@ -666,97 +666,97 @@
 
 				<div class="glyphs">
 					<button
-						type="button"
 						class="glyph chev"
-						aria-label={queueOpen ? 'Hide queue' : 'Show queue'}
-						aria-expanded={queueOpen}
 						aria-controls="player-queue"
+						aria-expanded={queueOpen}
+						aria-label={queueOpen ? 'Hide queue' : 'Show queue'}
 						onclick={() => (queueOpen = !queueOpen)}
+						type="button"
 					>
 						<svg
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
+							aria-hidden="true"
 							fill="none"
+							height="16"
 							stroke="currentColor"
-							stroke-width="1.8"
 							stroke-linecap="round"
 							stroke-linejoin="round"
-							aria-hidden="true"
+							stroke-width="1.8"
+							viewBox="0 0 24 24"
+							width="16"
 						>
 							<path d="m6 14 6-6 6 6" />
 						</svg>
 					</button>
 					<button
-						type="button"
 						class="glyph"
 						aria-label="Previous track"
 						onclick={() => {
 							$playerActionsStore.prev();
 						}}
+						type="button"
 					>
 						<svg
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
+							aria-hidden="true"
 							fill="none"
+							height="16"
 							stroke="currentColor"
-							stroke-width="1.8"
 							stroke-linecap="round"
 							stroke-linejoin="round"
-							aria-hidden="true"
+							stroke-width="1.8"
+							viewBox="0 0 24 24"
+							width="16"
 						>
 							<path d="m13 6-5 6 5 6M19 6l-5 6 5 6" />
 						</svg>
 					</button>
 					<button
-						type="button"
 						class="glyph play"
 						aria-label={isPlaying ? 'Pause' : 'Play'}
 						onclick={() => {
 							$playerActionsStore.togglePlay();
 						}}
+						type="button"
 					>
 						{#if isPlaying}
 							<svg
-								width="14"
+								aria-hidden="true"
+								fill="currentColor"
 								height="14"
 								viewBox="0 0 24 24"
-								fill="currentColor"
-								aria-hidden="true"
+								width="14"
 							>
 								<path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" />
 							</svg>
 						{:else}
 							<svg
-								width="14"
+								aria-hidden="true"
+								fill="currentColor"
 								height="14"
 								viewBox="0 0 24 24"
-								fill="currentColor"
-								aria-hidden="true"
+								width="14"
 							>
 								<path d="M8 5.4v13.2L19.5 12z" />
 							</svg>
 						{/if}
 					</button>
 					<button
-						type="button"
 						class="glyph"
 						aria-label="Next track"
 						onclick={() => {
 							$playerActionsStore.next();
 						}}
+						type="button"
 					>
 						<svg
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
+							aria-hidden="true"
 							fill="none"
+							height="16"
 							stroke="currentColor"
-							stroke-width="1.8"
 							stroke-linecap="round"
 							stroke-linejoin="round"
-							aria-hidden="true"
+							stroke-width="1.8"
+							viewBox="0 0 24 24"
+							width="16"
 						>
 							<path d="m11 6 5 6-5 6M5 6l5 6-5 6" />
 						</svg>

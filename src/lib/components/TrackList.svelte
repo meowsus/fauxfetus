@@ -41,12 +41,12 @@
 				{/if}
 			</a>
 			<button
-				type="button"
 				class="cap dim"
 				aria-label={`Play ${track.name} by ${track.artistName}`}
 				onclick={() => {
 					$actionsStore.loadPlaylist(tracks, index, { isRadio: false });
 				}}
+				type="button"
 			>
 				{playing ? 'playing' : 'play'}
 			</button>

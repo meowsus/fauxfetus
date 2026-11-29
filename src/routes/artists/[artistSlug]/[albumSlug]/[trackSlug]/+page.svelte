@@ -77,9 +77,9 @@
 <svelte:head>
 	<title>{pageTitle}</title>
 	<meta name="description" content={pageDescription} />
-	<link rel="canonical" href={pageUrl} />
+	<link href={pageUrl} rel="canonical" />
 	{#each Object.entries(ogTags) as [property, content] (property)}
-		<meta {property} {content} />
+		<meta {content} {property} />
 	{/each}
 </svelte:head>
 
@@ -96,8 +96,8 @@
 		</span>
 		<a
 			class="dl"
-			href={asset(`audio/${data.track.audioUrl}` as Parameters<typeof asset>[0])}
 			download={audioFilename}
+			href={asset(`audio/${data.track.audioUrl}` as Parameters<typeof asset>[0])}
 			rel="nofollow"
 		>
 			download mp3 ↓
@@ -107,7 +107,7 @@
 
 <ol class="now-playing">
 	<li>
-		<button type="button" onclick={handlePlay}>
+		<button onclick={handlePlay} type="button">
 			<span class="no tnum dim">{trackNumberLabel}</span>
 			<span class="trname">{data.track.name}</span>
 			{#if isCurrent}
@@ -118,7 +118,7 @@
 </ol>
 
 <MetadataTable
-	metadata={data.metadata}
 	links={{ album: albumHref, artist: artistHref }}
+	metadata={data.metadata}
 	trackLabel={`${trackNumber} of ${data.playlist.length}`}
 />

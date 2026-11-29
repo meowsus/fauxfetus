@@ -19,7 +19,7 @@
 			<li><a href="https://github.com/meowsus/fauxfetus">GitHub</a></li>
 			<InstallAppButton />
 			<li><a href={resolve('sitemap.xml')}>Sitemap</a></li>
-			<li><button type="button" onclick={handleEmail}>Email</button></li>
+			<li><button onclick={handleEmail} type="button">Email</button></li>
 		</ul>
 	</nav>
 </footer>

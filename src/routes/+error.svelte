@@ -21,9 +21,9 @@
 	<title>{pageTitle} | Faux Fetus</title>
 	<meta name="description" content={pageDescription} />
 	<meta name="robots" content="noindex, follow" />
-	<link rel="canonical" href={pageUrl} />
+	<link href={pageUrl} rel="canonical" />
 	{#each Object.entries(ogTags) as [property, content] (property)}
-		<meta {property} {content} />
+		<meta {content} {property} />
 	{/each}
 </svelte:head>
 

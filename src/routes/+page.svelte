@@ -32,9 +32,9 @@
 <svelte:head>
 	<title>{pageTitle}</title>
 	<meta name="description" content={pageDescription} />
-	<link rel="canonical" href={pageUrl} />
+	<link href={pageUrl} rel="canonical" />
 	{#each Object.entries(ogTags) as [property, content] (property)}
-		<meta {property} {content} />
+		<meta {content} {property} />
 	{/each}
 </svelte:head>
 
@@ -97,7 +97,7 @@
 	{/if}
 </section>
 
-<section aria-labelledby="news-teaser" class="news">
+<section class="news" aria-labelledby="news-teaser">
 	<h2 id="news-teaser" class="news-label">News</h2>
 	{#if data.recentPosts.length > 0}
 		<ol class="newslist">

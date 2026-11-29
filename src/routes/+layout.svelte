@@ -31,15 +31,15 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
-	<link rel="icon" href="/icons/icon-32x32.png" type="image/png" sizes="32x32" />
+	<link href="/icons/favicon.svg" rel="icon" type="image/svg+xml" />
+	<link href="/icons/icon-32x32.png" rel="icon" sizes="32x32" type="image/png" />
 
 	<title>Faux Fetus</title>
 	<meta
 		name="description"
 		content="A collection of experimental music you never heard of or even want to listen to made by people you don't care about."
 	/>
-	<meta property="og:site_name" content="Faux Fetus" />
+	<meta content="Faux Fetus" property="og:site_name" />
 </svelte:head>
 
 <a class="skip-link" href="#main">Skip to content</a>

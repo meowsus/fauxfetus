@@ -24,7 +24,7 @@
 {#if updated.current}
 	<div role="alert">
 		<span>A new version is available</span>
-		<button type="button" onclick={refresh}>Update</button>
+		<button onclick={refresh} type="button">Update</button>
 	</div>
 {/if}
 
