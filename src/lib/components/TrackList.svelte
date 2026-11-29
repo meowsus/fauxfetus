@@ -31,7 +31,7 @@
 
 <ol class="tracks tnum">
 	{#each tracks as track, index (track.audioUrl)}
-		{@const playing = track.audioUrl === currentAudioUrl}
+		{const playing = track.audioUrl === currentAudioUrl}
 		<li class:playing>
 			<a href={resolve(`artists/${track.artistSlug}/${track.albumSlug}/${track.slug}`)}>
 				<span class="no tnum dim">{formatTrackNumber(track.number, index)}</span>
@@ -42,7 +42,7 @@
 			</a>
 			<button
 				class="cap dim"
-				aria-label={`Play ${track.name} by ${track.artistName}`}
+				aria-label="Play {track.name} by {track.artistName}"
 				onclick={() => {
 					$actionsStore.loadPlaylist(tracks, index, { isRadio: false });
 				}}

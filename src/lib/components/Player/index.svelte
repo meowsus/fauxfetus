@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { on } from 'svelte/events';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { getPlayerContext, getPlayerActions } from '#lib/context/player.js';
 	import type { PlayerActions } from '#lib/context/player.js';
@@ -506,12 +507,14 @@
 			if (t < 1) raf = requestAnimationFrame(step);
 		};
 		raf = requestAnimationFrame(step);
-		q.addEventListener('wheel', stop, { passive: true });
-		q.addEventListener('touchstart', stop, { passive: true });
+		// svelte/events keeps the listener lifecycle inside Svelte; the returned
+		// off-callbacks compose with the scroll-animation cleanup below.
+		const offWheel = on(q, 'wheel', stop, { passive: true });
+		const offTouch = on(q, 'touchstart', stop, { passive: true });
 		return () => {
 			cancelAnimationFrame(raf);
-			q.removeEventListener('wheel', stop);
-			q.removeEventListener('touchstart', stop);
+			offWheel();
+			offTouch();
 		};
 	}
 
@@ -623,8 +626,8 @@
 					<div bind:this={scrollEl} class="queue-scroll">
 						<ol>
 							{#each playlist as qTrack, i (getAudioUrl(qTrack))}
-								{@const current = i === currentIndex}
-								{@const upcoming = i === (currentIndex ?? -1) + 1}
+								{const current = i === currentIndex}
+								{const upcoming = i === (currentIndex ?? -1) + 1}
 								<li class:current class:past={!current && i < (currentIndex ?? -1)}>
 									<button
 										aria-current={current ? 'true' : undefined}
@@ -634,10 +637,8 @@
 										type="button"
 									>
 										<span class="no tnum">{i + 1}</span>
-										<span class="qmain">
-											<span class="qt">{qTrack.name}</span>
-											<span class="qx">{qTrack.artistName} · {qTrack.albumName}</span>
-										</span>
+										<span class="qt">{qTrack.name}</span>
+										<span class="qx">{qTrack.artistName} · {qTrack.albumName}</span>
 										{#if current}
 											<span class="cap now">playing</span>
 										{:else if upcoming}

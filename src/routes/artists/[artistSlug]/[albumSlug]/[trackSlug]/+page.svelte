@@ -120,5 +120,5 @@
 <MetadataTable
 	links={{ album: albumHref, artist: artistHref }}
 	metadata={data.metadata}
-	trackLabel={`${trackNumber} of ${data.playlist.length}`}
+	trackLabel="{trackNumber} of {data.playlist.length}"
 />

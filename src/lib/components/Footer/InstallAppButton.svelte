@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env';
+	import { on } from 'svelte/events';
 
 	interface InstallPromptEvent {
 		prompt(): Promise<void>;
@@ -14,17 +15,24 @@
 		isInstalled =
 			window.matchMedia('(display-mode: standalone)').matches ||
 			('standalone' in nav && nav.standalone);
+	}
 
-		window.addEventListener('beforeinstallprompt', (e: Event) => {
+	// svelte/events hands back off-callbacks: the listeners now ride the
+	// component lifecycle instead of leaking past unmount.
+	$effect(() => {
+		const offPrompt = on(window, 'beforeinstallprompt', (e: Event) => {
 			e.preventDefault();
 			installPrompt = e as unknown as InstallPromptEvent;
 		});
-
-		window.addEventListener('appinstalled', () => {
+		const offInstalled = on(window, 'appinstalled', () => {
 			installPrompt = null;
 			isInstalled = true;
 		});
-	}
+		return () => {
+			offPrompt();
+			offInstalled();
+		};
+	});
 
 	const showInstall = $derived(Boolean(installPrompt && !isInstalled));
 

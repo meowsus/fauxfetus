@@ -38,7 +38,7 @@
 
 <ol class="letters">
 	{#each groups as [letter, group] (letter)}
-		<li class="letter">
+		<li>
 			<h2 id={anchorFor(letter)} class="cap dim tnum">{letter}</h2>
 			<ul class="names">
 				{#each group as artist (artist.slug)}
