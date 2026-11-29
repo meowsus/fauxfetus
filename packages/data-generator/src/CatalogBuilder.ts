@@ -21,7 +21,7 @@ export const createSlug = (str: string) => slugify(str, { lower: true, strict: t
  * fires — it only satisfies the Record type under
  * `noUncheckedIndexedAccess`.
  */
-export const apev2Tags = (metadata: IAudioMetadata) => metadata.native.APEv2 ?? [];
+export const apev2Tags = (metadata: IAudioMetadata) => metadata.native['APEv2'] ?? [];
 
 /**
  * Look up an APEv2 tag value in a metadata block.

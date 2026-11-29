@@ -19,7 +19,7 @@ export function buildComposerSets(catalog: Artist[]): Map<string, string[]> {
 			if (album.isCompilation) continue;
 
 			for (const track of album.tracks) {
-				const apeTags = track.metadata?.native.APEv2 ?? [];
+				const apeTags = track.metadata?.native['APEv2'] ?? [];
 				for (const tag of apeTags) {
 					if (tag.id !== 'COMPOSER') continue;
 					if (typeof tag.value !== 'string') continue;

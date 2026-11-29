@@ -21,7 +21,7 @@
 	{/if}
 	<nav aria-label="Main">
 		<ul>
-			<li><a href={resolve('artists/')}>Artists ({page.data.artistCount})</a></li>
+			<li><a href={resolve('artists/')}>Artists ({page.data['artistCount']})</a></li>
 			<li><a href={resolve('news/')}>News</a></li>
 			<li><button type="button" onclick={handleRadioStart}>Radio</button></li>
 		</ul>

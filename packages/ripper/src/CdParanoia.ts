@@ -84,8 +84,8 @@ export class CdParanoia {
 		for (const line of output.split('\n')) {
 			let match = /^\s*(\d+)\.\s+(\d+)\s+\[/i.exec(line);
 			if (match) {
-				const n = Number.parseInt(match[1], 10);
-				const frames = Number.parseInt(match[2], 10);
+				const n = Number.parseInt(match[1] ?? '', 10);
+				const frames = Number.parseInt(match[2] ?? '', 10);
 				if (n > maxTrack) maxTrack = n;
 				while (lengths.length < n) lengths.push(0);
 				lengths[n - 1] = frames / CD_FRAMES_PER_SECOND;
@@ -94,7 +94,7 @@ export class CdParanoia {
 
 			match = /^\s*Track\s+(\d+)\s*:/i.exec(line);
 			if (match) {
-				const n = Number.parseInt(match[1], 10);
+				const n = Number.parseInt(match[1] ?? '', 10);
 				if (n > maxTrack) maxTrack = n;
 			}
 		}

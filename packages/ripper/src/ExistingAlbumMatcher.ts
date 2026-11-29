@@ -110,10 +110,10 @@ export class ExistingAlbumMatcher {
 		tocLengths: number[]
 	): number[] | null {
 		const deltas: number[] = [];
-		for (let i = 0; i < tracks.length; i++) {
-			const duration = trackMeta[tracks[i].audioUrl]?.format?.duration;
+		for (const [i, candidate] of tracks.entries()) {
+			const duration = trackMeta[candidate.audioUrl]?.format?.duration;
 			if (duration == null) return null;
-			const delta = Math.abs(duration - tocLengths[i]);
+			const delta = Math.abs(duration - (tocLengths[i] ?? 0));
 			if (delta > DURATION_TOLERANCE_SEC) return null;
 			deltas.push(delta);
 		}
@@ -131,6 +131,9 @@ export class ExistingAlbumMatcher {
 		trackMeta: Record<string, TrackMetadataEntry>
 	): ExistingAlbumMatch {
 		const first = tracks[0];
+		if (first === undefined) {
+			throw new Error('no tracks to match against');
+		}
 		const firstMeta = trackMeta[first.audioUrl];
 		// `music-metadata` already splits APEv2 text on null bytes, so null-separated
 		// composers arrive as multiple COMPOSER entries. Older rips in the catalog

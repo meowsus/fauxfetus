@@ -151,7 +151,7 @@
 		// skip continues playback, and a skip out of a silently-parked dead
 		// source (wasPlaying is false on it) still resumes — see recovery note
 		const data: PlayerDiagData = { kind: 'next', via, force: isPlaying };
-		if (currentIndex != null) data.from = currentIndex;
+		if (currentIndex != null) data['from'] = currentIndex;
 		logPlayerEvent('command', data);
 		player?.next(null, isPlaying, null);
 	}

@@ -9,7 +9,7 @@
 	interface TagRow {
 		label: string;
 		value: string;
-		href?: CatalogPath;
+		href?: CatalogPath | undefined;
 	}
 
 	interface Props {
@@ -115,7 +115,7 @@
 			.replace(/\b[a-z]/g, (char) => char.toUpperCase());
 
 	const apeRows = $derived.by(() => {
-		if (!metadata.native.APEv2.length) return [];
+		if (!metadata?.native.APEv2.length) return [];
 		const hiddenKeys = new Set(['TITLE', 'ARTIST', 'ALBUM', 'TRACK', 'DISC', 'COMPOSER']);
 		return metadata.native.APEv2.filter((tag) => !hiddenKeys.has(tag.id.trim().toUpperCase())).map(
 			(tag) => ({ label: prettifyTagId(tag.id), value: tag.value })

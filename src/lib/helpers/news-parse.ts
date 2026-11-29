@@ -73,10 +73,10 @@ function parseMusicEntry(item: unknown, entryIndex: number, file: string): NewsM
 	if (Object.keys(entry).some((key) => key !== 'artist' && key !== 'albums')) throw entryError;
 
 	const parsed: NewsMusicEntry = {
-		artist: requireString(entry.artist, `music[${entryIndex}] requires an "artist" slug`, file)
+		artist: requireString(entry['artist'], `music[${entryIndex}] requires an "artist" slug`, file)
 	};
-	if (entry.albums !== undefined) {
-		parsed.albums = parseAlbumSlugs(entry.albums, entryIndex, file);
+	if (entry['albums'] !== undefined) {
+		parsed.albums = parseAlbumSlugs(entry['albums'], entryIndex, file);
 	}
 	return parsed;
 }
@@ -97,8 +97,8 @@ function parseFrontmatter(data: unknown, file: string): { title: string; music: 
 		throw unknownKeysError(record, ['title', 'music'], 'frontmatter');
 	}
 
-	const title = requireString(record.title, 'frontmatter requires a non-empty "title"', file);
-	const music = record.music === undefined ? [] : parseMusicEntries(record.music, file);
+	const title = requireString(record['title'], 'frontmatter requires a non-empty "title"', file);
+	const music = record['music'] === undefined ? [] : parseMusicEntries(record['music'], file);
 
 	return { title, music };
 }

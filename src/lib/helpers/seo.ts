@@ -91,7 +91,7 @@ export function jsonLdMusicGroup(artist: {
 	};
 
 	if (artist.albums && artist.albums.length > 0) {
-		ld.album = artist.albums.map((album) => ({
+		ld['album'] = artist.albums.map((album) => ({
 			'@type': 'MusicAlbum',
 			name: album.name,
 			url: canonicalUrl(`/artists/${artist.slug}/${album.slug}/`)
@@ -155,8 +155,8 @@ export function jsonLdMusicAlbum(album: {
 	};
 
 	if (album.tracks && album.tracks.length > 0) {
-		ld.numTracks = album.tracks.length;
-		ld.track = album.tracks.map((track) => ({
+		ld['numTracks'] = album.tracks.length;
+		ld['track'] = album.tracks.map((track) => ({
 			'@type': 'MusicRecording',
 			name: track.name,
 			url: canonicalUrl(`/artists/${album.artistSlug}/${album.slug}/${track.slug}/`)

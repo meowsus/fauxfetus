@@ -13,7 +13,7 @@
 		const nav = window.navigator as Navigator & { standalone?: boolean };
 		isInstalled =
 			window.matchMedia('(display-mode: standalone)').matches ||
-			Boolean('standalone' in nav && nav.standalone);
+			('standalone' in nav && nav.standalone);
 
 		window.addEventListener('beforeinstallprompt', (e: Event) => {
 			e.preventDefault();

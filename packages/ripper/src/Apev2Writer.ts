@@ -53,11 +53,12 @@ export class Apev2Writer {
 		// ID3v2: at the start of the file, begins with "ID3". The header is
 		// 10 bytes; bytes 7-9 are the size as a synchsafe int (7 bits each).
 		if (buf.length >= 10 && buf.subarray(0, 3).toString('ascii') === 'ID3') {
+			const byte = (i: number) => buf[i] ?? 0;
 			const size =
-				((buf[6] & 0x7f) << 21) |
-				((buf[7] & 0x7f) << 14) |
-				((buf[8] & 0x7f) << 7) |
-				(buf[9] & 0x7f);
+				((byte(6) & 0x7f) << 21) |
+				((byte(7) & 0x7f) << 14) |
+				((byte(8) & 0x7f) << 7) |
+				(byte(9) & 0x7f);
 			start = 10 + size;
 		}
 

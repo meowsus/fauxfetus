@@ -125,6 +125,8 @@ export class CdTextReader {
 		const re = new RegExp(`\\b${name}\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'im');
 		const match = re.exec(block);
 		if (!match) return null;
-		return match[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+		const value = match[1];
+		if (value === undefined) return null;
+		return value.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
 	}
 }

@@ -143,9 +143,9 @@ const isPlausibleAudioInventoryEntry = (entry: unknown): entry is AudioInventory
 	if (typeof entry !== 'object' || entry === null) return false;
 	const record = entry as Record<string, unknown>;
 	return (
-		typeof record.path === 'string' &&
-		typeof record.size === 'number' &&
-		typeof record.mtimeMs === 'number'
+		typeof record['path'] === 'string' &&
+		typeof record['size'] === 'number' &&
+		typeof record['mtimeMs'] === 'number'
 	);
 };
 

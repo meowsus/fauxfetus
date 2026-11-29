@@ -48,7 +48,7 @@ export function validateApeTags(path: string, metadata: IAudioMetadata): void {
 	// checks run in order. Guard anyway: a malformed file may slip
 	// through if the schema ever loosens, and a clear validation error
 	// is better than a `Cannot read properties of undefined` crash.
-	const tags = metadata.native.APEv2;
+	const tags = metadata.native['APEv2'];
 	if (!Array.isArray(tags)) {
 		throw new ApeTagValidationError(path, 'APEv2 tags missing or malformed', []);
 	}
