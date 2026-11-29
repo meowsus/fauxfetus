@@ -20,7 +20,7 @@ rm -rf build/audio/_DAMAGED
 rm -f build/data/.audio-manifest.json
 
 # '/dl/' exclusion shields the server-side sidecar + its generated zip
-# cache from --delete (see plans/audio-downloads.md + server/README.md).
+# cache from --delete (see server/README.md).
 rsync -avzh --delete --exclude '/dl/' build/ meowsus@fauxfetus.net:fauxfetus.net/
 
 # The dl/ sidecar (see server/README.md): idempotent, never touches the

@@ -45,7 +45,7 @@ const DIRECTIVE =
 const TS_EXPECT_ERROR = /(?:^|\s)(?:\/\/|\/\*|<!--|\*)\s*@ts-expect-error(?:\s|--|$)/;
 
 // Code-bearing files that ESLint actually lints (node_modules never appears
-// in git listing; AGENTS docs and plans/ are prose). Bare `js` keeps the
+// in git listing; AGENTS docs are prose). Bare `js` keeps the
 // root configs (eslint.config.js) inside the count instead of exempting
 // them by extension accident.
 const CODE_DIRS = ['packages/', 'scripts/', 'src/'];

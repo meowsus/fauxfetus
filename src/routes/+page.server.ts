@@ -3,7 +3,7 @@ import type { PageServerLoad } from './$types';
 
 /**
  * The homepage is now a "what's new" surface fed by the news directory
- * (content/news/*.md; see #lib/helpers/news.ts and plans/site-news.md):
+ * (content/news/*.md; see #lib/helpers/news.ts):
  * releases listed in post frontmatter drive "Recently added"; the newest
  * posts appear as a teaser pointing at /news/ for the full ramblings.
  */

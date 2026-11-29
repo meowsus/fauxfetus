@@ -57,7 +57,6 @@ fauxfetus/
 │           ├── MetadataTable.svelte # track-page audio sidecar table
 │           ├── JsonLd.svelte        # invisible JSON-LD script emitter
 │           └── UpdateNotification.svelte  # PWA update notice (fixed pill, top)
-├── mockups/                      # DESIGN REFERENCE: Mothwing direction (see mockups/README.md)
 ├── src/routes/                   # (unchanged from earlier structure docs)
 ├── packages/data-generator/      # @fauxfetus/data-generator workspace package
 │   ├── index.ts
@@ -82,8 +81,7 @@ fauxfetus/
 │   ├── lib/preflight.sh           # shared stage: check + lint + suppression gate + if-stale data gate
 │   ├── lib/ship.sh                # shared stage: build + prune (_DAMAGED, manifest) + rsync ×2
 │   ├── deploy.sh                  # pnpm deploy = preflight + ship (test in prod; no git state)
-│   ├── release.sh                 # pnpm release <type> = gates + preflight + git chores + ship
-│   └── rip.ts                     # CD ripper CLI (see plans/cd-ripper-cli.md)
+│   └── release.sh                 # pnpm release <type> = gates + preflight + git chores + ship
 ├── server/
 │   └── dl/                        # Album-zip sidecar (PHP) → fauxfetus.net/dl/
 │       ├── index.php              #   Lazy zip generation; 302 to static cache file
@@ -140,12 +138,12 @@ A missing manifest reads as drift (fresh checkouts self-heal with a full generat
 The visual design is **Mothwing**: near-black + violet, large Instrument Serif display type, Space Grotesk body, tracked-caps labels. The design is **plain hand-written CSS** — there is **no Tailwind, no daisyUI, no utility-class framework, no CSS tooling** (deliberately removed in the semantic-foundation phase, commit `822eda7`).
 
 - **Markup is semantic-first**: components are styled via element/attribute selectors (`nav[aria-label='Main']`, `form[role='search']`, `ol.groups`) and small scoped `<style>` blocks per component, plus a tiny global utility voice in `src/app.css` (`.cap`, `.tnum`, `.vh`).
-- **Tokens live in `src/app.css`**: `--bg #0e0f13`, `--ink #ece9f4`, `--dim #85819a`, `--violet` (links/focus), `--acid #c8f449` (interaction color + data-true tags only), `--hair` (hairlines), plus the page-shell (36/44/72rem column) and fonts. Values are transcribed from `mockups/4-mothwing.html` (v3.5).
-- **Doctrine**: `plans/redesign-principles.md` (de-templating principles P1–P8) and `mockups/README.md` (the four directions + the seven Mothwing page stubs).
-- **Mockups are exemplary, real data is law**: the mockups' fabricated numbers (counts, durations, catalog slice) never get hardcoded; the real catalog.json/news data decides (e.g. real track counts in the ledger, player times live from the audio element, counts computed from catalog).
+- **Tokens live in `src/app.css`**: `--bg #0e0f13`, `--ink #ece9f4`, `--dim #85819a`, `--violet` (links/focus), `--acid #c8f449` (interaction color + data-true tags only), `--hair` (hairlines), plus the page-shell (36/44/72rem column) and fonts.
+- **Acid discipline**: `--acid` is an interaction color and a data-true tag, never decoration.
+- **Real data is law**: fabricated numbers (counts, durations, catalog slices) never get hardcoded; the real catalog.json/news data decides (e.g. real track counts in the ledger, player times live from the audio element, counts computed from catalog).
 - **A11y flags baked in**: ≥16px body + search input (iOS focus-zoom), 44px-class padding on nav/footer links, `viewport-fit=cover` + `env(safe-area-inset-*)` offsets, tabular figures for all number columns, `text-wrap: balance` on display lines.
 - **Fonts are self-hosted** (`static/fonts/*.woff2`, latin subsets; Space Grotesk is one variable file spanning wght 300–500), preloaded in `app.html`.
-- **Verify visually** with `pnpm build` + `pnpm preview` + headless Firefox screenshots at 390/800/1440 and compare against the mockups (see `mockups/shot.html` for viewport-crop shots).
+- **Verify visually** with `pnpm build` + `pnpm preview` + headless Firefox screenshots at 390/800/1440.
 
 **Package dependency direction:** `data-generator` depends on `validator`. `validator` knows nothing about `data-generator`. This matches the natural relationship: "the audio directory has this contract" is a validator concern; "given valid audio, build a navigable catalog" is a generator concern.
 
@@ -153,7 +151,7 @@ The visual design is **Mothwing**: near-black + violet, large Instrument Serif d
 
 ## News pipeline (content/news/)
 
-Dated Markdown posts drive the homepage "Recently added" list and the `/news/` archive (see `plans/site-news.md`):
+Dated Markdown posts drive the homepage "Recently added" list and the `/news/` archive:
 
 - **File contract**: `content/news/YYYY-MM-DD-<slug>.md`: the filename publishes the date AND the permalink (`/news/YYYY-MM-DD-<slug>/`). Frontmatter: `title` (required) and optional `music`, a list of `{ artist: <artistSlug>, albums?: [<albumSlug>] }`.
 - **Non-rigid rule**: anything listed in `music` renders on the homepage "Recently added" list as a per-announcement group whose date links to the post. Bare `artist` = "new artist" item; listing `albums` = one item per album. Re-rips count too (dedupe keeps the newest mention, so superseded announcements drop out of their groups).
@@ -166,7 +164,7 @@ Dated Markdown posts drive the homepage "Recently added" list and the `/news/` a
 
 ## Album-zip sidecar (dl/)
 
-`fauxfetus.net/dl/` is a dependency-free PHP endpoint (see `server/README.md` and `plans/audio-downloads.md`):
+`fauxfetus.net/dl/` is a dependency-free PHP endpoint (see `server/README.md`):
 
 1. `GET /dl/{artistSlug}/{albumSlug}/` validates the pair against the deployed `data/catalog.json`
 2. Cache hit → `302` to `/dl/cache/{artistSlug}--{albumSlug}--{hash8}.zip` (Apache serves the static file, Range/resume included)
@@ -206,7 +204,7 @@ Invariants to keep when touching this area:
 - Component style: `<script lang="ts">` with TypeScript, plus a scoped `<style>` block for the component's own CSS (plain CSS — tokens come from `--var()` custom properties in `src/app.css`).
 - Styling rule: prefer element/attribute selectors over added classes when the markup is already semantic (`nav[aria-label='Main']`, `ol.groups`); add global classes in `src/app.css` only for voices repeated across components (`.cap`, `.tnum`, and the shared ledger grammar). Never reintroduce a utility-CSS framework.
 - Static-file references (fonts, icons, non-route paths) go through `asset()` from `$app/paths`; internal navigation goes through `resolve(`/`)
-- Import specifiers: `#lib/*` subpath imports (package.json `imports`) from inside `src/` — never `$lib` (retired at the SvelteKit 3 reconception). Rationale and the full convention map: plans/import-conventions.md.
+- Import specifiers: `#lib/*` subpath imports (package.json `imports`) from inside `src/` — never `$lib` (retired at the SvelteKit 3 reconception).
 - Relative imports in `src/` are `.js`-suffixed: `./foo.js` targets `foo.ts`. Real-Node-ESM shape (verbatimModuleSyntax never rewrites a specifier; Node ESM requires the extension), kept free in-source by TypeScript + Vite extension-swapping to the `.ts` sources from `.ts` importers.
 - Relative imports in `packages/` and `scripts/` are extensionless (`./decode`, `./Freshness`): those sources are consumed as raw TypeScript by bundlers/tsx, never emitted and node-run. Do not homogenize across the boundary.
 - Data access: always go through `readCatalog()` in `src/lib/helpers/catalog.ts`, which memoizes and reads from `static/data/catalog.json`. Same for news: `readNews()`/helpers in `src/lib/helpers/news.ts` (both SERVER-ONLY: Node imports; never import them client-side).

@@ -6,6 +6,4 @@ bun.lock
 bun.lockb
 
 # Miscellaneous
-/mockups/
 /static/
-/src/lib/assets/data/

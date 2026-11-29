@@ -1,4 +1,4 @@
-# Album-zip sidecar directory (see plans/audio-downloads.md).
+# Album-zip sidecar directory.
 Options -Indexes
 
 # /dl/{artistSlug}/{albumSlug}/ -> index.php?a=...&b=...

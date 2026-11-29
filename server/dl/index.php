@@ -24,8 +24,8 @@
  *   - deletion: only version-hash-shaped files (exact [0-9a-f]{8}.zip
  *     suffix) for the requested album, plus tmp-* leftovers.
  *
- * Architecture + testing: plans/audio-downloads.md. Deployed by
- * scripts/deploy.sh (excluding cache/, which persists across deploys).
+ * Deployed by scripts/deploy.sh (excluding cache/, which persists across
+ * deploys).
  */
 
 declare(strict_types=1);

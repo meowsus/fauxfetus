@@ -1,10 +1,6 @@
 node_modules
 
 # Output
-.output
-.vercel
-.netlify
-.wrangler
 /.svelte-kit
 /build
 
@@ -20,9 +16,6 @@ Thumbs.db
 # Local tool config with credentials (kept on disk, never committed)
 .mcp.json
 
-# Local tool config with credentials (kept on disk, never committed)
-.mcp.json
-
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
@@ -30,13 +23,5 @@ vite.config.ts.timestamp-*
 # Static folders
 static/audio
 static/data
-
-# cspell
-.cspell/
-
-# tmp
-tmp/
-
 # Agents
 .pi-lens/
-plans/

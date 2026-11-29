@@ -1,15 +1,8 @@
 /*
-	Mothwing design system — tokens + base layer.
-
-	Values are transcribed from mockups/4-mothwing.html (the chosen
-	direction, v3.5) and its seven page stubs; see mockups/README.md and
-	plans/redesign-principles.md for the doctrine (esp. P6: acid is an
-	interaction color and a data-true tag, never decoration).
-
-	Chromium-only deviation from the mockup, on purpose (plans/
-	redesign-principles.md "Round-2 sanity audit" implementation flags):
-	body is 1rem everywhere (mockup used 0.95rem; USWDS floor 16px and the
-	search input inherits body size, so 16px avoids iOS focus-zoom).
+	Mothwing design system — tokens + base layer. Doctrine + a11y rationale
+	live in AGENTS.md ("Design system — Mothwing"): acid is an interaction
+	color and a data-true tag, never decoration; body is 1rem everywhere so
+	the body-sized search input clears the 16px iOS focus-zoom floor.
 */
 
 @font-face {
@@ -168,8 +161,7 @@ button {
 }
 
 /* ── homepage grammar — hero, release ledger, news openers. Shared with
-   the artist pages (discography ledger) and news posts (front page);
-   values transcribed from mockups/4-mothwing.html (v3.5). ── */
+   the artist pages (discography ledger) and news posts (front page). ── */
 
 .hero {
 	padding-block: 4.5rem 1rem;
@@ -526,9 +518,9 @@ main > section {
 }
 
 /* ── index pages grammar — /artists/ and /albums/: serif page masthead +
-   letter-led archive (mockups/5-artists-index.html, 8-albums-index.html).
-   Per-page letter color + row accents live in the components' scoped
-   styles; the breadcrumb treatment here is shared with detail pages. ── */
+   letter-led archive. Per-page letter color + row accents live in the
+   components' scoped styles; the breadcrumb treatment here is shared
+   with detail pages. ── */
 
 .mast {
 	padding-block: 3.5rem 0;
@@ -690,10 +682,9 @@ ul.names li + li {
 	}
 }
 
-/* ── detail pages grammar — album / artist / track pages
-   (mockups/6-album-detail.html, 10-artist-detail.html, 11-track-detail.html).
-   The breadcrumb voice carries the trail; the masthead carries the counts
-   (artist detail, index style) or the byline (album/track detail: the
+/* ── detail pages grammar — album / artist / track pages. The breadcrumb
+   voice carries the trail; the masthead carries the counts (artist
+   detail, index style) or the byline (album/track detail: the
    “by …” credit left, the download right); rows and sidecar facts stay in
    the archive grammar. ── */
 
@@ -1013,11 +1004,11 @@ ol.now-playing button:hover .trname,
 	}
 }
 
-/* ── news grammar — /news/ archive + post pages (mockups/7-news-index.html,
-   9-news-post.html). Year-led archive; at width each entry hangs its date in
-   a left column. The post reuses the kicker (parent link + full date) and
-   serif mast; prose owns its own reading column; the post's music rows ride
-   ul.music with the artist's albums italic and dim. ── */
+/* ── news grammar — /news/ archive + post pages. Year-led archive; at
+   width each entry hangs its date in a left column. The post reuses the
+   kicker (parent link + full date) and serif mast; prose owns its own
+   reading column; the post's music rows ride ul.music with the artist's
+   albums italic and dim. ── */
 
 ol.years {
 	list-style: none;
@@ -1080,8 +1071,8 @@ ol.entries a {
 	max-width: 54ch;
 }
 
-/* post prose — the reading column (mockup leaves prose typography to
-   implementation: no size override, restrained link affordance) */
+/* post prose — the reading column: no size override, restrained link
+   affordance */
 .prose {
 	margin-top: 2.2rem;
 	max-width: 62ch;
@@ -1103,7 +1094,7 @@ ol.entries a {
 }
 
 /* the post's music rows: the artist link stamps; its albums ride along
-   serif italic, dim — per mockup 9 (no grotesk override here) */
+   serif italic, dim (no grotesk override here) */
 ul.music .albs {
 	font-size: 1rem;
 	color: var(--dim);

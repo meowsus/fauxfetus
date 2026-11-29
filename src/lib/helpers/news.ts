@@ -3,8 +3,7 @@
  * code breaks the browser build (fs-extra resolves as a browser external).
  * Consumers are prerender-time load functions and the sitemap +server.ts.
  *
- * The news pipeline replaces the old freeform content.md changelog (see
- * plans/site-news.md):
+ * The news pipeline replaces the old freeform content.md changelog:
  *
  *   content/news/YYYY-MM-DD-<slug>.md
  *     filename:    publishes the date AND the permalink:

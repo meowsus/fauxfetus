@@ -13,9 +13,7 @@
 		},
 		"no-console-except-error": {
 			"ignorePaths": [
-				"# ripper is a CLI whose interface is console; the service worker logs by nature.",
-				"# The rule stays live for site code (src/, excluding the worker).",
-				"packages/ripper/**",
+				"# The service worker logs by nature; the rule stays live for site code.",
 				"src/service-worker/**"
 			]
 		},

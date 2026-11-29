@@ -43,8 +43,8 @@ export default defineConfig(
 				}
 			],
 			'@typescript-eslint/consistent-type-imports': 'error',
-			// Static utility classes (e.g. ripper's Apev2Writer) are allowed;
-			// instance-holding classes with only statics stay forbidden.
+			// Static utility classes are allowed; instance-holding classes with
+			// only statics stay forbidden.
 			'@typescript-eslint/no-extraneous-class': ['error', { allowStaticOnly: true }],
 			// Interpolating numbers into format strings (counts, durations, sizes)
 			// is the data texture of this codebase; `String(n)` noise serves no
@@ -97,7 +97,7 @@ export default defineConfig(
 	// their literals define shipped JSON key order (catalog.json et al.), and
 	// reordering would churn sidecar bytes with zero semantic value.
 	{
-		files: ['src/**', 'scripts/**', 'packages/ripper/**', 'eslint.config.js'],
+		files: ['src/**', 'scripts/**', 'eslint.config.js'],
 		plugins: { perfectionist },
 		rules: {
 			'perfectionist/sort-exports': ['error', { order: 'asc', type: 'alphabetical' }],

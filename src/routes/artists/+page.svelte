@@ -15,7 +15,7 @@
 
 	const breadcrumbItems = [{ href: '/' as const, name: 'Home' }, { name: 'Artists' }];
 
-	/** Thousands separators so counts read like the mockups: 3,532 — not 3532. */
+	/** Thousands separators so counts read with digit grouping: 3,532 — not 3532. */
 	const formatCount = (value: number): string => value.toLocaleString('en-US');
 
 	const pageUrl = canonicalUrl('/artists/');

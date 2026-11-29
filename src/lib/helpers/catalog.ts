@@ -25,7 +25,6 @@ export const readCatalog = async (): Promise<Artist[]> => {
  * outside the SvelteKit route tree). Pages must wrap the result in resolve()
  * from '$app/paths' — and the sidecar only exists on the server, so the
  * download button 404s in local dev/preview by design.
- * See plans/audio-downloads.md.
  */
 export const albumZipPath = (artistSlug: string, albumSlug: string): string =>
 	`/dl/${artistSlug}/${albumSlug}/`;

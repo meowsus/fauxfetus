@@ -7,14 +7,6 @@
 	"settings": {
 		"editor.tabSize": 2,
 		"cSpell.words": ["klaw"],
-		"cSpell.customDictionaries": {
-			"custom-dictionary-workspace": {
-				"name": "custom-dictionary-workspace",
-				"path": "${workspaceFolder:fauxfetus}/.cspell/custom-dictionary-workspace.txt",
-				"addWords": true,
-				"scope": "workspace"
-			}
-		},
 		"editor.defaultFormatter": "esbenp.prettier-vscode",
 		"editor.formatOnSave": true,
 		"editor.fontSize": 18

@@ -13,7 +13,7 @@ static build output. `scripts/deploy.sh` handles both deploy halves:
 A single-file PHP endpoint (no framework, no dependencies) that serves and
 generates album zips on demand for the otherwise-static site. Uses the
 `ZipArchive` extension (present on all DreamHost servers; PHP 8.2 verified
-on this host 2026-11-14). Design + testing: **plans/audio-downloads.md**.
+on this host 2026-11-14).
 
 ```text
 GET /dl/?a={artistSlug}&b={albumSlug}
