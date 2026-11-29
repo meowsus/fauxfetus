@@ -1,3 +1,7 @@
+# v3.1.6 - November 29, 2026
+
+- Detangle the command pipeline
+
 # v3.1.5 - November 28, 2026
 
 - Add safeguards for v3.1.4 issues
