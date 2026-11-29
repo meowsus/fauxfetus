@@ -1,14 +1,6 @@
 import { ApeTag, type IAudioMetadata, type PathMetadataTuple } from '@fauxfetus/data-validator';
 import slugify from 'slugify';
-import type {
-	Album,
-	AppearsOn,
-	Artist,
-	Catalog,
-	Compilation,
-	CompilationKind,
-	Track
-} from './Types';
+import type { Album, Artist, Catalog, Compilation, CompilationKind, Track } from './Types';
 
 export type MetadataDictionary = Record<
 	string,
@@ -87,10 +79,7 @@ export function buildMetadataDictionary(tuples: PathMetadataTuple[]): MetadataDi
 /** Verify every file of a release: ALBUM tag equals the release name and
  * the file lives in one of the two comp/split trees. Returns the set of
  * directories the release spans (must end up a single element). */
-function auditCompilationFiles(
-	tuples: PathMetadataTuple[],
-	releaseName: string
-): Set<string> {
+function auditCompilationFiles(tuples: PathMetadataTuple[], releaseName: string): Set<string> {
 	const dirs = new Set<string>();
 
 	for (const [audioUrl, metadata] of tuples) {
@@ -155,10 +144,7 @@ function reserveCompilationSlug(
 /** Build the release tracklist: true performer per track, sorted by
  * number, with a loud duplicate-slug guard (comp track pages are
  * `/compilations/{comp}/{track}` — titles must be distinct). */
-function buildCompilationTracks(
-	tuples: PathMetadataTuple[],
-	releaseName: string
-): Track[] {
+function buildCompilationTracks(tuples: PathMetadataTuple[], releaseName: string): Track[] {
 	const tracks = tuples.map(([audioUrl, metadata]) => metadataToTrack(audioUrl, metadata, true));
 
 	sortTracksByNumber(tracks);
@@ -223,7 +209,10 @@ export function buildCompilations(compilationsTuples: PathMetadataTuple[]): Comp
 			slug,
 			name: releaseName,
 			kind,
-			artists: artistNames.map((artistName) => ({ slug: createSlug(artistName), name: artistName })),
+			artists: artistNames.map((artistName) => ({
+				slug: createSlug(artistName),
+				name: artistName
+			})),
 			tracks: buildCompilationTracks(tuples, releaseName)
 		});
 	}
@@ -234,10 +223,7 @@ export function buildCompilations(compilationsTuples: PathMetadataTuple[]): Comp
 /** One copy of the comp-only artist merge: artists who perform on
  * compilations but have no own-album dict entries get a stub Artist so
  * their page survives off `appearsOn` alone. Mutates `artists`. */
-export function mergeCompilationArtists(
-	artists: Artist[],
-	compilations: Compilation[]
-): void {
+export function mergeCompilationArtists(artists: Artist[], compilations: Compilation[]): void {
 	const bySlug = new Map<string, Artist>();
 
 	for (const artist of artists) {
@@ -278,7 +264,11 @@ export function assignAppearsOn(artists: Artist[], compilations: Compilation[]):
 
 			if (!artist) continue;
 
-			artist.appearsOn.push({ slug: compilation.slug, name: compilation.name, kind: compilation.kind });
+			artist.appearsOn.push({
+				slug: compilation.slug,
+				name: compilation.name,
+				kind: compilation.kind
+			});
 		}
 	}
 
