@@ -28,15 +28,28 @@ import process from 'node:process';
 //   src/routes/+layout.svelte                1  no-unsafe-call, parser bug
 const BASELINE = 4;
 
-// A directive line: a comment marker, then the directive token plus space
-// or line end. Prose that merely mentions the mechanism mid-sentence (this
-// file's own comments, future AGENTS copy) stays out of the count.
-const DIRECTIVE = /^\s*(?:\/\/|\/\*|<!--|\*)\s*eslint-disable(?:-line|-next-line)?(?:\s|$)/;
+// A suppression line: a comment marker, then the directive token. Matches
+// both the line-leading form (`// eslint-disable-next-line no-x`) and the
+// inline form after code (`foo(); // eslint-disable-line no-x`) — Prettier
+// guarantees the whitespace before an inline marker. Prose that merely
+// mentions the mechanism mid-sentence stays out of the count because the
+// marker must sit directly next to the token; don't type the bare tokens
+// into marker-prefixed prose anyway — a false positive fails LOUD (count >
+// BASELINE), never silent, and is cured by rewording the prose.
+const DIRECTIVE =
+	/(?:^|\s)(?:\/\/|\/\*|<!--|\*)\s*eslint-disable(?:-line|-next-line)?(?:\s|--|$|\*\/)/;
+
+// Described @ts-expect-error is ESLint-legal (ban-ts-comment) and counts
+// against the same budget: a type-suppression escape hatch must be as
+// visible as an eslint-disable one.
+const TS_EXPECT_ERROR = /(?:^|\s)(?:\/\/|\/\*|<!--|\*)\s*@ts-expect-error(?:\s|--|$)/;
 
 // Code-bearing files that ESLint actually lints (node_modules never appears
-// in git listing; AGENTS docs and plans/ are prose).
+// in git listing; AGENTS docs and plans/ are prose). Bare `js` keeps the
+// root configs (eslint.config.js) inside the count instead of exempting
+// them by extension accident.
 const CODE_DIRS = ['packages/', 'scripts/', 'src/'];
-const LINTABLE = /\.(mjs|svelte\.js|svelte\.ts|svelte|ts)$/;
+const LINTABLE = /\.(mjs|svelte\.js|svelte\.ts|svelte|ts|js)$/;
 // The ratchet's own file is exempt — it must be able to name the thing it
 // gates without tripping itself.
 const SELF = 'scripts/lint/disable-gate.mjs';
@@ -55,14 +68,21 @@ function countDirectives() {
 	for (const file of ls.stdout.split('\n')) {
 		if (!file) continue;
 		if (file === SELF) continue;
-		if (file !== 'eslint.config.js' && !CODE_DIRS.some((prefix) => file.startsWith(prefix))) {
+		const isRootLevel = !file.includes('/');
+		if (
+			!isRootLevel &&
+			file !== 'eslint.config.js' &&
+			!CODE_DIRS.some((prefix) => file.startsWith(prefix))
+		) {
 			continue;
 		}
 		if (!LINTABLE.test(file)) continue;
 		// git lists deleted-but-not-yet-committed files too; nothing to read.
 		if (!existsSync(file)) continue;
 		const text = readFileSync(file, 'utf8');
-		const count = text.split('\n').filter((line) => DIRECTIVE.test(line)).length;
+		const count = text
+			.split('\n')
+			.filter((line) => DIRECTIVE.test(line) || TS_EXPECT_ERROR.test(line)).length;
 		if (count > 0) rows.push({ count, file });
 	}
 	return rows;
@@ -83,9 +103,9 @@ if (total === BASELINE) {
 if (total > BASELINE) {
 	console.error(
 		`✗ suppression budget: ${total} > baseline ${BASELINE}.\n` +
-			'  Fix the code first. If a suppression is genuinely unavoidable, bump\n' +
-			'  BASELINE in scripts/lint/disable-gate.mjs with an inline reason and a\n' +
-			'  row in AGENTS.md "Suppression lanes".'
+			'  Fix the code first. If a suppression (eslint-disable or @ts-expect-error)\n' +
+			'  is genuinely unavoidable, bump BASELINE in scripts/lint/disable-gate.mjs\n' +
+			'  with an inline reason and a row in AGENTS.md "Suppression lanes".'
 	);
 } else {
 	console.error(

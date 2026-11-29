@@ -69,8 +69,7 @@
 </div>
 
 <div class="prose">
-	<!-- Server-rendered HTML from trusted markdown -->
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- server-rendered markdown, trusted at build time -->
 	{@html data.post.html}
 </div>
 

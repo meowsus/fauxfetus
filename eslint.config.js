@@ -66,7 +66,14 @@ export default defineConfig(
 	// cognitive-complexity growth in agent repos without committed config)
 	// is the reason.
 	{
-		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.ts', 'eslint.config.js', 'scripts/**/*.mjs'],
+		files: [
+			'**/*.svelte',
+			'**/*.svelte.js',
+			'**/*.svelte.ts',
+			'**/*.ts',
+			'eslint.config.js',
+			'scripts/**/*.mjs'
+		],
 		plugins: { sonarjs },
 		rules: {
 			complexity: ['error', 12],
