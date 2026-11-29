@@ -47,7 +47,9 @@
 <div class="mast">
 	<h1>artists</h1>
 	<p class="sub">
-		<b>{formatCount(data.artistCount)}</b> artists · <b>{formatCount(data.albumCount)}</b> albums
+		<b>{formatCount(data.artistCount)}</b> artists · <b>{formatCount(data.albumCount)}</b> albums ·
+		<b>{formatCount(data.compilationCount)}</b>
+		{data.compilationCount === 1 ? 'compilation' : 'compilations'}
 	</p>
 </div>
 

@@ -8,7 +8,7 @@ export const entries = async () => {
 
 	const catalog = await readCatalog();
 
-	for (const artist of catalog) {
+	for (const artist of catalog.artists) {
 		for (const album of artist.albums) {
 			for (const track of album.tracks) {
 				entries.push({ albumSlug: album.slug, artistSlug: artist.slug, trackSlug: track.slug });
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ params }) => {
 
 	const catalog = await readCatalog();
 
-	const artist = catalog.find((artist) => artist.slug === artistSlug);
+	const artist = catalog.artists.find((artist) => artist.slug === artistSlug);
 
 	if (!artist) throw error(404, 'Artist not found');
 

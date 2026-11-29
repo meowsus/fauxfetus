@@ -6,7 +6,7 @@ import type { PageServerLoad } from './$types';
 export const entries = async () => {
 	const catalog = await readCatalog();
 
-	return catalog.map((artist) => ({
+	return catalog.artists.map((artist) => ({
 		artistSlug: artist.slug
 	}));
 };
@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	const { artistSlug } = params;
 
 	const [catalog, recommendations] = await Promise.all([readCatalog(), readRecommendations()]);
-	const fullArtist = catalog.find((artist) => artist.slug === artistSlug);
+	const fullArtist = catalog.artists.find((artist) => artist.slug === artistSlug);
 
 	if (!fullArtist) {
 		throw error(404, 'Artist not found');
@@ -24,11 +24,20 @@ export const load: PageServerLoad = async ({ params }) => {
 	const artist = {
 		albums: fullArtist.albums.map((album) => ({
 			artistSlug: album.artistSlug,
-			isCompilation: album.isCompilation,
 			name: album.name,
 			slug: album.slug,
 			trackCount: album.tracks.length
 		})),
+		appearsOn: fullArtist.appearsOn.map((listing) => {
+			const release = releaseBySlug.get(listing.slug);
+			return {
+				kind: listing.kind,
+				name: listing.name,
+				performerNames: (release?.artists ?? []).map((performer) => performer.name),
+				slug: listing.slug,
+				trackCount: release?.tracks.length ?? 0
+			};
+		}),
 		name: fullArtist.name,
 		slug: fullArtist.slug
 	};
@@ -36,8 +45,9 @@ export const load: PageServerLoad = async ({ params }) => {
 	// Resolve recommended slugs to display names. Drop any that aren't in
 	// the catalog (defensive — recommendations.json could in theory name
 	// a stale slug after a rename).
+	const releaseBySlug = new Map(catalog.compilations.map((release) => [release.slug, release]));
 	const infoBySlug = new Map(
-		catalog.map((a) => [a.slug, { albumCount: a.albums.length, name: a.name }])
+		catalog.artists.map((a) => [a.slug, { albumCount: a.albums.length, name: a.name }])
 	);
 	const recommendedArtists = (recommendations[artistSlug] ?? [])
 		.map((slug) => {

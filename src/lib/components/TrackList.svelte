@@ -2,14 +2,13 @@
 	import { resolve } from '$app/paths';
 	import type { Track } from '@fauxfetus/data-generator';
 	import { getPlayerContext, getPlayerActions } from '#lib/context/player.js';
+	import { trackPath } from '#lib/helpers/paths.js';
 
 	interface Props {
 		tracks: Track[];
-		/** Hide the guest-artist link inside compilation albums. */
-		shouldHideArtist?: boolean;
 	}
 
-	let { shouldHideArtist = false, tracks }: Props = $props();
+	let { tracks }: Props = $props();
 
 	const playerStore = getPlayerContext();
 	const actionsStore = getPlayerActions();
@@ -33,10 +32,10 @@
 	{#each tracks as track, index (track.audioUrl)}
 		{const playing = track.audioUrl === currentAudioUrl}
 		<li class:playing>
-			<a href={resolve(`artists/${track.artistSlug}/${track.albumSlug}/${track.slug}`)}>
+			<a href={resolve(trackPath(track))}>
 				<span class="no tnum dim">{formatTrackNumber(track.number, index)}</span>
 				<span class="trname">{track.name}</span>
-				{#if track.isCompilation && !shouldHideArtist}
+				{#if track.isCompilation}
 					<span class="by">{track.artistName}</span>
 				{/if}
 			</a>

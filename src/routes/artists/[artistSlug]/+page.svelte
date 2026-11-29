@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
 	import AlbumList from '#lib/components/AlbumList.svelte';
+	import ReleaseList from '#lib/components/ReleaseList.svelte';
 	import RelatedArtistList from '#lib/components/RelatedArtistList.svelte';
 	import {
 		canonicalUrl,
@@ -44,6 +45,11 @@
 			albums: data.artist.albums.map((a) => ({
 				name: a.name,
 				slug: a.slug
+			})),
+			appearsOn: data.artist.appearsOn.map((release) => ({
+				kind: release.kind,
+				name: release.name,
+				slug: release.slug
 			})),
 			name: data.artist.name,
 			slug: data.artist.slug
@@ -91,6 +97,13 @@
 	<h2 id="h-albums" class="lbl">Albums</h2>
 	<AlbumList albums={data.artist.albums} />
 </section>
+
+{#if data.artist.appearsOn.length > 0}
+	<section class="afterthought" aria-labelledby="h-appears">
+		<h2 id="h-appears" class="cap dim">Appears on</h2>
+		<ReleaseList releases={data.artist.appearsOn} />
+	</section>
+{/if}
 
 {#if data.recommendedArtists.length > 0}
 	<section class="afterthought" aria-labelledby="h-related">

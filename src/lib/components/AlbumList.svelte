@@ -5,7 +5,6 @@
 		slug: string;
 		name: string;
 		artistSlug: string;
-		isCompilation: boolean;
 		trackCount: number;
 	}
 
@@ -20,9 +19,6 @@
 	{#each albums as album (album.slug)}
 		<li>
 			<a href={resolve(`artists/${album.artistSlug}/${album.slug}`)}>{album.name}</a>
-			{#if album.isCompilation}
-				<small>Compilation</small>
-			{/if}
 			<span class="count">
 				{album.trackCount}
 				{album.trackCount === 1 ? 'track' : 'tracks'}
