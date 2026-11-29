@@ -1,0 +1,74 @@
+{
+	"$schema": "https://raw.githubusercontent.com/apmantza/pi-lens/master/docs/schema/pi-lens-config-v1.json",
+	"rules": {
+		"find-import-file-without-extension": {
+			"ignorePaths": [
+				"# packages/ + scripts/ use deliberate extensionless relative imports",
+				"# (consumed as raw TS by bundlers/tsx — AGENTS.md says do not homogenize);",
+				"# src/routes hits are SvelteKit's extensionless virtual ./\\$types module.",
+				"packages/**",
+				"scripts/**",
+				"src/routes/**"
+			]
+		},
+		"no-console-except-error": {
+			"ignorePaths": [
+				"# ripper is a CLI whose interface is console; the service worker logs by nature.",
+				"# The rule stays live for site code (src/, excluding the worker).",
+				"packages/ripper/**",
+				"src/service-worker/**"
+			]
+		},
+		"no-any-type": {
+			"ignorePaths": [
+				"# src/app.d.ts is the hand-maintained @regosen/gapless-5 ambient mirror —",
+				"# the library's public API is genuinely any-typed (AGENTS.md suppression lane).",
+				"src/app.d.ts"
+			]
+		},
+		"no-unsafe-dictionary-any": {
+			"ignorePaths": [
+				"# src/app.d.ts is the hand-maintained @regosen/gapless-5 ambient mirror —",
+				"# the library's public API is genuinely any-typed (AGENTS.md suppression lane).",
+				"src/app.d.ts"
+			]
+		},
+		"no-bare-object-param": {
+			"ignorePaths": [
+				"# src/app.d.ts is the hand-maintained @regosen/gapless-5 ambient mirror —",
+				"# the library's public API is genuinely any-typed (AGENTS.md suppression lane).",
+				"src/app.d.ts"
+			]
+		},
+		"no-shape-in-symbol-names": {
+			"ignorePaths": [
+				"# src/app.d.ts mirrors the real gapless-5 API names ('shape' is theirs);",
+				"# renaming would drift the ambient declaration from the library.",
+				"src/app.d.ts"
+			]
+		},
+		"hardcoded-url": {
+			"ignorePaths": [
+				"# Static-only site: the canonical domain is a constant by design; there is",
+				"# no runtime env to read. The rule stays live for anything else.",
+				"src/routes/**"
+			]
+		},
+		"unchecked-throwing-call": {
+			"ignorePaths": [
+				"# Build config fails loudly at load on purpose (gitSha + package.json reads)",
+				"# — throwing at config time is the desired gate, not a defect.",
+				"vite.config.ts"
+			]
+		},
+		"Semgrep:javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal": {
+			"ignorePaths": [
+				"# Build-time CLI paths from trusted repo constants/cached JSON — no runtime",
+				"# user input exists in this stack (standing FP triage from 2026-11-27/28).",
+				"packages/data-generator/src/Freshness.ts",
+				"packages/data-validator/src/Validator.ts",
+				"src/lib/helpers/news-parse.ts"
+			]
+		}
+	}
+}
