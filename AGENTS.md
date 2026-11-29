@@ -233,6 +233,14 @@ The lint stack assumes fixes, not suppressions. Rules:
 - **Known blind spot**: `.svelte` is a compiled extension — knip follows imports _through_ Svelte templates (routes → components → helpers are all graphed) but cannot flag an orphaned `.svelte` file. Deleting a component means deleting or re-pointing its callers; the gate won't catch the leftover on its own.
 - Entry coverage: SvelteKit routes/hooks/service worker via the kit plugin; CLI scripts via package.json scripts; `packages/*/index.ts` via each package.json `main`; vite/svelte/eslint/prettier configs via auto-plugins.
 
+### Human-only lanes
+
+Everything else on this page is agent-executable. The lanes where a human must be the actor or the approver, consolidated:
+
+- **Shipping**: `pnpm deploy` / `pnpm release` never run by agents (see commands table). Agents may run `pnpm build` + verification, then hand off.
+- **Lint config and budgets**: any edit to `eslint.config.js`, `scripts/lint/*`, the `pnpm lint` script, the gate `BASELINE`, or knip's policy shape — agents propose in prose; the owner applies or approves the diff (see "Suppression lanes").
+- **Version cuts**: `release.sh`'s git chores (version bump, tag, push) are the owner's. Agents may draft `CHANGELOG.md` bodies under `# Unreleased`; they don't cut versions.
+
 ## Build Verification
 
 - **`pnpm check`** is the primary verification after code changes: it catches TypeScript and Svelte type errors.
