@@ -26,18 +26,12 @@ Or you can build, and run a preview server with
 pnpm preview
 ```
 
-Or, you can build, run the preview server, and open it to your local network with
-
-```
-pnpm preview:local
-```
-
 ### Data generation
 
 If you change any audio, ensure you regenerate the data files with
 
 ```
-pnpm generate:data
+pnpm data:generate
 ```
 
 ### Code guardrails
@@ -62,12 +56,14 @@ pnpm format
 
 ## Deployment
 
-### Deploy the build
+### Test in production
 
-Deploy the build to push everything to the server
+Push everything to the server: quality checks, a data freshness gate (skips the
+ffmpeg validation sweep when audio is unchanged), build, and sync — no git state
+is touched.
 
 ```
-pnpm deploy:build
+pnpm deploy
 ```
 
 ### Release new version
@@ -75,5 +71,5 @@ pnpm deploy:build
 You'll need to update the `CHANGELOG.md` before running
 
 ```
-pnpm bump [patch|minor|major]
+pnpm release [patch|minor|major]
 ```

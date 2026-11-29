@@ -7,6 +7,7 @@ import {
 import fs from 'fs-extra';
 import path from 'path';
 import slugify from 'slugify';
+import { Freshness, MANIFEST_FILENAME } from './Freshness';
 import type { SearchIndexFile } from './SearchIndex';
 
 export type { PathMetadataTuple };
@@ -142,7 +143,7 @@ export class DataGenerator {
 			const fileCount = new Set(summary.failures.map((f) => f.path)).size;
 			throw new Error(
 				`Cannot generate data: ${summary.failures.length} validation error(s) across ${fileCount} file(s). ` +
-					`Run \`pnpm validate:data\` for full details.`
+					`Run \`pnpm data:validate\` for full details.`
 			);
 		}
 
@@ -209,6 +210,19 @@ export class DataGenerator {
 
 	private async emptyWritePath(): Promise<void> {
 		await fs.emptyDir(this.writePath);
+	}
+
+	/**
+	 * Append the freshness manifest after every successful generation:
+	 * a stat-only snapshot of the ingested audio (no metadata parsing,
+	 * no ffmpeg) that Freshness diffs against the corpus so pipeline
+	 * stages running the if-stale mode can skip the expensive
+	 * validation sweep entirely when nothing changed. Timestamp-free and
+	 * sorted, so identical corpora produce byte-identical manifests.
+	 */
+	private async writeAudioManifest(): Promise<void> {
+		const files = await Freshness.buildManifest(this.readPath);
+		await fs.writeJson(path.join(this.writePath, MANIFEST_FILENAME), files);
 	}
 
 	private async sortMp3MetadataByPath(): Promise<void> {
@@ -600,6 +614,7 @@ export class DataGenerator {
 		await this.writeTracksJson();
 		await this.writeSearchIndexJson();
 		await this.writeRecommendationsJson();
+		await this.writeAudioManifest();
 	}
 }
 

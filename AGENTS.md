@@ -63,7 +63,8 @@ fauxfetus/
 ├── packages/data-generator/      # @fauxfetus/data-generator workspace package
 │   ├── index.ts
 │   └── src/
-│       └── DataGenerator.ts       # Reads audio metadata, builds catalog/tracks JSON
+│       ├── DataGenerator.ts       # Reads audio metadata, builds catalog/tracks JSON
+│       └── Freshness.ts           # stat-only manifest compare: has static/audio drifted since the last generate?
 ├── packages/data-validator/      # @fauxfetus/data-validator workspace package
 │   ├── index.ts
 │   └── src/
@@ -75,10 +76,12 @@ fauxfetus/
 ├── scripts/
 │   ├── build/                     # post-build steps
 │   │   └── patch-404-fallback.mjs #   patches build/404.html (title + <noscript> content, idempotent)
-│   ├── data/generate.ts           # pnpm generate:data: runs DataGenerator
-│   ├── data/validate.ts           # pnpm validate:data: runs Validator (+ ffmpeg decode)
-│   ├── deploy.sh                  # Build + rsync deploy (site + dl/ sidecar)
-│   ├── release.sh                 # Version bump + release
+│   ├── data/generate.ts           # pnpm data:generate: DataGenerator (--if-stale: Freshness gate first)
+│   ├── data/validate.ts           # pnpm data:validate: Validator report (+ ffmpeg decode), diagnostic only
+│   ├── lib/preflight.sh           # shared stage: check + lint + if-stale data gate
+│   ├── lib/ship.sh                # shared stage: build + prune (_DAMAGED, manifest) + rsync ×2
+│   ├── deploy.sh                  # pnpm deploy = preflight + ship (test in prod; no git state)
+│   ├── release.sh                 # pnpm release <type> = gates + preflight + git chores + ship
 │   └── rip.ts                     # CD ripper CLI (see plans/cd-ripper-cli.md)
 ├── server/
 │   └── dl/                        # Album-zip sidecar (PHP) → fauxfetus.net/dl/
@@ -87,7 +90,7 @@ fauxfetus/
 │       └── cache/.htaccess        #   dl/cache/ exists only on the server (rsync-excluded)
 ├── static/
 │   ├── audio/                     # Source MP3 files (input to generator; _RETIRED/ + _DAMAGED/ skipped by the walk)
-│   ├── data/                      # Generated: catalog.json, tracks.json, search-index.json
+│   ├── data/                      # Generated: catalog, tracks, search-index, track-metadata, recommendations + .audio-manifest.json (freshness sidecar, CLI-only)
 │   ├── fonts/                     # Self-hosted woff2: Instrument Serif + Space Grotesk (latin)
 │   └── icons/                     # PWA icons (dark tiles), mark.svg (header), favicon.svg (theme-aware)
 ├── content/
@@ -97,12 +100,36 @@ fauxfetus/
 
 ## Data Flow
 
-1. `pnpm validate:data` → runs `scripts/data/validate.ts` → `Validator` (in `@fauxfetus/data-validator`) walks `static/audio/`, parses metadata, and returns a `ValidationSummary` (collecting all errors, no throw-on-first); it also runs a full ffmpeg decode pass on every file — a non-zero ffmpeg exit gates the build, while recoverable frame damage (ffmpeg dropped frames, audio still plays) surfaces as non-gating warnings in the report. A completeness gate in the same pass fails the build loudly when an audio-shaped file on disk was not ingested: the walk ingests `*.mp3` matched case-insensitively (outside `_RETIRED`/`_DAMAGED`), so anything else audio-looking (`.m4a`, `.wav`, a stray `track.MP3` from before the change, …) is a fatal error naming the file — closing the silent-skip class behind the thomas-jefferson catalog gap (2026-11-28)
-2. `pnpm generate:data` → runs `scripts/data/generate.ts` → `DataGenerator.create()` (in `@fauxfetus/data-generator`) calls `Validator.readAndValidate()` from `@fauxfetus/data-validator` as a constructor-time prerequisite. If any audio file is invalid, the full failure report is printed and an error is thrown; the generator object is never returned, so `run()` cannot be called. If validation passes, `run()` builds the catalog and writes JSON with no further validation.
-3. Outputs `static/data/catalog.json` and `static/data/tracks.json`
+1. `pnpm data:validate` → runs `scripts/data/validate.ts` (standalone diagnostic — never chained into deploy/release; shipping flows use the freshness gate instead) → `Validator` (in `@fauxfetus/data-validator`) walks `static/audio/`, parses metadata, and returns a `ValidationSummary` (collecting all errors, no throw-on-first); it also runs a full ffmpeg decode pass on every file — a non-zero ffmpeg exit gates the build, while recoverable frame damage (ffmpeg dropped frames, audio still plays) surfaces as non-gating warnings in the report. A completeness gate in the same pass fails the build loudly when an audio-shaped file on disk was not ingested: the walk ingests `*.mp3` matched case-insensitively (outside `_RETIRED`/`_DAMAGED`), so anything else audio-looking (`.m4a`, `.wav`, a stray `track.MP3` from before the change, …) is a fatal error naming the file — closing the silent-skip class behind the thomas-jefferson catalog gap (2026-11-28)
+2. `pnpm data:generate` → runs `scripts/data/generate.ts` → `DataGenerator.create()` (in `@fauxfetus/data-generator`) calls `Validator.readAndValidate()` from `@fauxfetus/data-validator` as a constructor-time prerequisite. If any audio file is invalid, the full failure report is printed and an error is thrown; the generator object is never returned, so `run()` cannot be called. If validation passes, `run()` builds the catalog and writes JSON with no further validation, then appends the freshness manifest.
+3. Outputs `static/data/catalog.json`, `static/data/tracks.json`, and the remaining sidecars (search-index, track-metadata, recommendations, plus the `.audio-manifest.json` freshness sidecar — a timestamp-free, stat-only snapshot of the ingested audio; byte-identical for identical corpora, and pruned from the build before rsync so it never ships)
 4. At build time, `+page.server.ts` load functions call `readCatalog()` which reads `static/data/catalog.json`
 5. At build time, news load functions call `readNews()` which parses `content/news/*.md` and resolves every frontmatter `music` slug (`+` prose catalog links) against `catalog.json`; the build fails loudly on drift
 6. `adapter-static` prerenders all pages: no runtime server. A post-build step (`scripts/build/patch-404-fallback.mjs`) patches `build/404.html` with a `<title>` + `<noscript>` fallback; it matches the viewport meta structurally so attribute changes (e.g. `viewport-fit=cover`) don't break it.
+
+## Pipeline map
+
+Expensive gates run where they belong, and only there. The ffmpeg decode sweep belongs to `data:generate` — the audio-change command. `deploy` and `release` pay only for a staleness check (stat-only manifest compare via `Freshness`), and every stage runs at most once per invocation: `release` calls `scripts/lib/ship.sh` directly instead of chaining `deploy.sh`.
+
+```text
+release <type> ─┬─ gates       release.sh only: arg · clean tree (≠ CHANGELOG.md) · CHANGELOG updated
+                ├─ preflight ─┬─ check + lint                    (scripts/lib/preflight.sh)
+                │             └─ data:generate --if-stale
+                │                 ├─ catalog fresh → print "up to date" — zero ffmpeg
+                │                 └─ audio drifted  → print drift → full generate (validate + write + manifest)
+                ├─ git chores  version · commit · repull · tag · push   (everything fallible already passed)
+                │               a failed preflight leaves NO git state behind
+                └─ ship ─┬─ build + 404 patch + prune _DAMAGED/.audio-manifest.json  (scripts/lib/ship.sh)
+                         └─ rsync ×2 (site --exclude '/dl/' + dl/ sidecar --exclude 'cache/')
+
+deploy ─────────── preflight + ship   (test in prod; no git state touched)
+build ──────────── vite build + 404 patch
+preview ────────── build + vite preview (always a fresh build)
+data:generate ──── full validation + write + manifest (run this after changing audio)
+data:validate ──── read-only diagnostic (never chained into anything)
+```
+
+A missing manifest reads as drift (fresh checkouts self-heal with a full generate); so does any audio-shaped non-mp3 in the corpus, which routes the walker's loud completeness gate into view.
 
 ## Design system — Mothwing
 
@@ -143,7 +170,7 @@ Dated Markdown posts drive the homepage "Recently added" list and the `/news/` a
 
 Invariants to keep when touching this area:
 
-- `deploy.sh` rsyncs `server/dl/ → fauxfetus.net/dl/` excluding `cache/`; the main site rsync uses `--exclude '/dl/'` so the sidecar + generated zips survive `--delete`.
+- `scripts/lib/ship.sh` (shared by `pnpm deploy` and `pnpm release`) rsyncs `server/dl/ → fauxfetus.net/dl/` excluding `cache/`; the main site rsync uses `--exclude '/dl/'` so the sidecar + generated zips survive `--delete`.
 - Cache file names embed a version hash (audio size+mtime ⊕ catalog md5); new content ⇒ new URL ⇒ no stale browser/proxy caches. Superseded versions are pruned at generation time.
 - No user input reaches the filesystem: GET params only select an album; every archived path comes from `catalog.json` and is re-validated server-side.
 - Frontend links: `albumZipPath()` in `$lib/helpers/downloads.ts` (browser-safe module; `catalog.ts` has Node imports and must stay server-only) wrapped in `asset()` from `$app/paths` (typed routes reject `resolve()` with non-route paths; `asset()` is the sanctioned static-file API and passes `svelte/no-navigation-without-resolve`).
@@ -202,10 +229,10 @@ Invariants to keep when touching this area:
 | `pnpm check`         | Type-check with `svelte-check` + `tsc`                          | After every code change           | Yes       |
 | `pnpm lint`          | Prettier check + ESLint                                         | After every code change           | Yes       |
 | `pnpm format`        | Format all files with Prettier                                  | After every code change           | Yes       |
-| `pnpm generate:data` | Regenerate catalog/tracks JSON from audio files                 | n/a                               | Yes       |
-| `pnpm validate:data` | Validate audio files against schema/format/tags + ffmpeg decode | n/a                               | Yes       |
-| `pnpm deploy:build`  | Build + rsync to server                                         | n/a                               | No, never |
-| `pnpm release`       | Version bump + release                                          | n/a                               | No, never |
+| `pnpm data:generate` | Regenerate catalog/tracks JSON from audio files                 | n/a                               | Yes       |
+| `pnpm data:validate` | Validate audio files against schema/format/tags + ffmpeg decode | n/a                               | Yes       |
+| `pnpm deploy`        | Preflight + ship to server (test in prod; no git state)         | n/a                               | No, never |
+| `pnpm release`       | Gates + preflight + version/commit/tag/push + ship              | n/a                               | No, never |
 
 # Common Tasks
 
