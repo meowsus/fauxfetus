@@ -31,7 +31,6 @@ fauxfetus/
 │   ├── app.html                   # HTML shell (font preloads, viewport-fit=cover, analytics)
 │   ├── service-worker/index.ts    # PWA service worker
 │   └── lib/
-│       ├── index.ts               # Barrel exports (intentionally empty)
 │       ├── context/
 │       │   └── player.ts          # Svelte context for player state
 │       ├── helpers/
@@ -97,6 +96,7 @@ fauxfetus/
 │   └── icons/                     # PWA icons (dark tiles), mark.svg (header), favicon.svg (theme-aware)
 ├── content/
 │   └── news/                      # Dated news posts: YYYY-MM-DD-<slug>.md (title + music frontmatter)
+├── knip.ts                       # dead-code gate config (knip; see "Dead code" in Code Style)
 └── package.json                   # pnpm monorepo
 ```
 
@@ -117,6 +117,7 @@ Expensive gates run where they belong, and only there. The ffmpeg decode sweep b
 release <type> ─┬─ gates       release.sh only: arg · clean tree (≠ CHANGELOG.md) · CHANGELOG updated
                 ├─ preflight ─┬─ check + lint                    (scripts/lib/preflight.sh)
                 │             ├─ disable-gate (suppression budget ratchet)
+                │             ├─ knip (dead code: unused files/exports/deps)
                 │             └─ data:generate --if-stale
                 │                 ├─ catalog fresh → print "up to date" — zero ffmpeg
                 │                 └─ audio drifted  → print drift → full generate (validate + write + manifest)
@@ -224,6 +225,14 @@ The lint stack assumes fixes, not suppressions. Rules:
   - `src/routes/+layout.svelte` — `no-unsafe-call` on the snippet render call: a svelte-eslint-parser typed-resolve false positive (single-line HTML-comment disable form is the working workaround). Re-verify on parser upgrades.
 - Lint config (`eslint.config.js`, `scripts/lint/*`, `package.json` lint script) is a **user-approval lane**: agents don't tighten, loosen, or wire around it, including adding rules or editing `BASELINE`, without an explicit request in the task.
 
+### Dead code (lint stage 4, knip)
+
+`pnpm knip` (knip.ts, wired into preflight) gates unused files, exports, dependencies, npm-catalog entries, duplicate re-exports, and named-type re-exports on:
+
+- **Fix over ignore**: an unused export is deleted or un-exported (internal-only); an unused dependency is removed; an orphan file is deleted. Reach for an `ignore` entry only when a finding is semantically justified — and give it a trailing comment saying why, same discipline as "Suppression lanes".
+- **Known blind spot**: `.svelte` is a compiled extension — knip follows imports _through_ Svelte templates (routes → components → helpers are all graphed) but cannot flag an orphaned `.svelte` file. Deleting a component means deleting or re-pointing its callers; the gate won't catch the leftover on its own.
+- Entry coverage: SvelteKit routes/hooks/service worker via the kit plugin; CLI scripts via package.json scripts; `packages/*/index.ts` via each package.json `main`; vite/svelte/eslint/prettier configs via auto-plugins.
+
 ## Build Verification
 
 - **`pnpm check`** is the primary verification after code changes: it catches TypeScript and Svelte type errors.
@@ -239,18 +248,19 @@ The lint stack assumes fixes, not suppressions. Rules:
 
 ## Commands
 
-| Command              | Purpose                                                         | When to run                       | Allowed?  |
-| -------------------- | --------------------------------------------------------------- | --------------------------------- | --------- |
-| `pnpm dev`           | Start dev server                                                | n/a                               | No        |
-| `pnpm build`         | Production build to `./build/`                                  | SSR/prerender changes, pre-deploy | Yes       |
-| `pnpm preview`       | Preview production build locally                                | n/a                               | Yes       |
-| `pnpm check`         | Type-check with `svelte-check` + `tsc`                          | After every code change           | Yes       |
-| `pnpm lint`          | Prettier check + ESLint                                         | After every code change           | Yes       |
-| `pnpm format`        | Format all files with Prettier                                  | After every code change           | Yes       |
-| `pnpm data:generate` | Regenerate catalog/tracks JSON from audio files                 | n/a                               | Yes       |
-| `pnpm data:validate` | Validate audio files against schema/format/tags + ffmpeg decode | n/a                               | Yes       |
-| `pnpm deploy`        | Preflight + ship to server (test in prod; no git state)         | n/a                               | No, never |
-| `pnpm release`       | Gates + preflight + version/commit/tag/push + ship              | n/a                               | No, never |
+| Command              | Purpose                                                         | When to run                         | Allowed?  |
+| -------------------- | --------------------------------------------------------------- | ----------------------------------- | --------- |
+| `pnpm dev`           | Start dev server                                                | n/a                                 | No        |
+| `pnpm build`         | Production build to `./build/`                                  | SSR/prerender changes, pre-deploy   | Yes       |
+| `pnpm preview`       | Preview production build locally                                | n/a                                 | Yes       |
+| `pnpm check`         | Type-check with `svelte-check` + `tsc`                          | After every code change             | Yes       |
+| `pnpm lint`          | Prettier check + ESLint                                         | After every code change             | Yes       |
+| `pnpm knip`          | Dead-code audit: unused files/exports/dependencies (gate)       | After every code change (preflight) | Yes       |
+| `pnpm format`        | Format all files with Prettier                                  | After every code change             | Yes       |
+| `pnpm data:generate` | Regenerate catalog/tracks JSON from audio files                 | n/a                                 | Yes       |
+| `pnpm data:validate` | Validate audio files against schema/format/tags + ffmpeg decode | n/a                                 | Yes       |
+| `pnpm deploy`        | Preflight + ship to server (test in prod; no git state)         | n/a                                 | No, never |
+| `pnpm release`       | Gates + preflight + version/commit/tag/push + ship              | n/a                                 | No, never |
 
 # Common Tasks
 
@@ -264,7 +274,7 @@ The lint stack assumes fixes, not suppressions. Rules:
 ### Adding a new component
 
 1. Create `src/lib/components/ComponentName.svelte` (or `ComponentName/index.svelte` for multi-file)
-2. If reusable, export from `src/lib/index.ts`
+2. Import it where used — the `#lib/*` subpath-imports convention replaced barrel re-exports (the old `src/lib/index.ts` barrel was deleted dead by the knip gate)
 3. **Run `pnpm check && pnpm lint && pnpm format`** and fix any errors
 
 ## Context7 (Documentation Lookup)

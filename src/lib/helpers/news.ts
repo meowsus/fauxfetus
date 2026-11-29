@@ -41,14 +41,11 @@ import type {
 } from './news-types.js';
 
 export type {
-	NewsMusicEntry,
 	NewsPost,
 	NewsPostMeta,
 	NewsPostMetadata,
 	NewsReleaseGroup,
-	NewsReleaseItem,
-	NewsTeaser,
-	PostMusicGroup
+	NewsTeaser
 } from './news-types.js';
 
 /** Homepage news teaser count. */

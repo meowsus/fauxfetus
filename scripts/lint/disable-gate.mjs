@@ -17,7 +17,7 @@
 // (typescript-linting-llm-era-research.md, Layer D).
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 
 // One line per directive; the path/count tally is printed for eyeballing.
@@ -59,6 +59,8 @@ function countDirectives() {
 			continue;
 		}
 		if (!LINTABLE.test(file)) continue;
+		// git lists deleted-but-not-yet-committed files too; nothing to read.
+		if (!existsSync(file)) continue;
 		const text = readFileSync(file, 'utf8');
 		const count = text.split('\n').filter((line) => DIRECTIVE.test(line)).length;
 		if (count > 0) rows.push({ count, file });
