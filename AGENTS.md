@@ -153,7 +153,7 @@ Dated Markdown posts drive the homepage "Recently added" list and the `/news/` a
 
 - **File contract**: `content/news/YYYY-MM-DD-<slug>.md`: the filename publishes the date AND the permalink (`/news/YYYY-MM-DD-<slug>/`). Frontmatter: `title` (required) and optional `music`, a list of `{ artist: <artistSlug>, albums?: [<albumSlug>] }`.
 - **Non-rigid rule**: anything listed in `music` renders on the homepage "Recently added" list as a per-announcement group whose date links to the post. Bare `artist` = "new artist" item; listing `albums` = one item per album. Re-rips count too (dedupe keeps the newest mention, so superseded announcements drop out of their groups).
-- **Loud-fail drift protection**: `readNews()` in `$lib/helpers/news.ts` (SERVER-ONLY, like `catalog.ts`) resolves every `music` slug and every hand-typed `/artists/...` prose link against `catalog.json` at build time; unknown slugs fail `pnpm build` with a file-level error message.
+- **Loud-fail drift protection**: `readNews()` in `src/lib/helpers/news.ts` (SERVER-ONLY, like `catalog.ts`) resolves every `music` slug and every hand-typed `/artists/...` prose link against `catalog.json` at build time; unknown slugs fail `pnpm build` with a file-level error message.
 - **Frontmatter is strict**: unknown keys are rejected (typo protection), and numeric-looking slugs must be quoted (`albums: ['060503']`) or YAML parses them as numbers and strips the leading zero.
 - Homepage: the release list is unbounded (the full additions history since
   the site's reconception); teaser capped via `RECENT_POST_CAP` in `news.ts`.
@@ -173,7 +173,7 @@ Invariants to keep when touching this area:
 - `scripts/lib/ship.sh` (shared by `pnpm deploy` and `pnpm release`) rsyncs `server/dl/ → fauxfetus.net/dl/` excluding `cache/`; the main site rsync uses `--exclude '/dl/'` so the sidecar + generated zips survive `--delete`.
 - Cache file names embed a version hash (audio size+mtime ⊕ catalog md5); new content ⇒ new URL ⇒ no stale browser/proxy caches. Superseded versions are pruned at generation time.
 - No user input reaches the filesystem: GET params only select an album; every archived path comes from `catalog.json` and is re-validated server-side.
-- Frontend links: `albumZipPath()` in `$lib/helpers/downloads.ts` (browser-safe module; `catalog.ts` has Node imports and must stay server-only) wrapped in `asset()` from `$app/paths` (typed routes reject `resolve()` with non-route paths; `asset()` is the sanctioned static-file API and passes `svelte/no-navigation-without-resolve`).
+- Frontend links: `albumZipPath()` in `src/lib/helpers/downloads.ts` (browser-safe module; `catalog.ts` has Node imports and must stay server-only) wrapped in `asset()` from `$app/paths` (typed routes reject `resolve()` with non-route paths; `asset()` is the sanctioned static-file API and passes `svelte/no-navigation-without-resolve`).
 - The sidecar only exists on the deployed server: download buttons 404 on local dev/preview by design.
 - The service worker must never intercept `/dl` (see its fetch-handler exclusion list).
 
@@ -202,8 +202,10 @@ Invariants to keep when touching this area:
 - Component style: `<script lang="ts">` with TypeScript, plus a scoped `<style>` block for the component's own CSS (plain CSS — tokens come from `--var()` custom properties in `src/app.css`).
 - Styling rule: prefer element/attribute selectors over added classes when the markup is already semantic (`nav[aria-label='Main']`, `ol.groups`); add global classes in `src/app.css` only for voices repeated across components (`.cap`, `.tnum`, and the shared ledger grammar). Never reintroduce a utility-CSS framework.
 - Static-file references (fonts, icons, non-route paths) go through `asset()` from `$app/paths`; internal navigation goes through `resolve(`/`)
-- Import aliases: `$lib` for `src/lib/`.
-- Data access: always go through `readCatalog()` in `$lib/helpers/catalog.ts`, which memoizes and reads from `static/data/catalog.json`. Same for news: `readNews()`/helpers in `$lib/helpers/news.ts` (both SERVER-ONLY: Node imports; never import them client-side).
+- Import specifiers: `#lib/*` subpath imports (package.json `imports`) from inside `src/` — never `$lib` (retired at the SvelteKit 3 reconception). Rationale and the full convention map: plans/import-conventions.md.
+- Relative imports in `src/` are `.js`-suffixed: `./foo.js` targets `foo.ts`. Real-Node-ESM shape (verbatimModuleSyntax never rewrites a specifier; Node ESM requires the extension), kept free in-source by TypeScript + Vite extension-swapping to the `.ts` sources from `.ts` importers.
+- Relative imports in `packages/` and `scripts/` are extensionless (`./decode`, `./Freshness`): those sources are consumed as raw TypeScript by bundlers/tsx, never emitted and node-run. Do not homogenize across the boundary.
+- Data access: always go through `readCatalog()` in `src/lib/helpers/catalog.ts`, which memoizes and reads from `static/data/catalog.json`. Same for news: `readNews()`/helpers in `src/lib/helpers/news.ts` (both SERVER-ONLY: Node imports; never import them client-side).
 - Type imports: `Artist`, `Album`, `Track`, etc. come from `@fauxfetus/data-generator`.
 
 ## Build Verification
@@ -240,7 +242,7 @@ Invariants to keep when touching this area:
 
 1. Create `src/routes/path/+page.svelte` and `+page.server.ts`
 2. If it needs URL params, use `[paramName]` directory (camelCase, matching existing slug convention)
-3. Load functions can use `readCatalog()` from `$lib/helpers/catalog.ts`
+3. Load functions can use `readCatalog()` from `src/lib/helpers/catalog.ts`
 4. **Run `pnpm check && pnpm lint && pnpm format`** and fix any errors
 
 ### Adding a new component
