@@ -74,11 +74,13 @@ fauxfetus/
 │       ├── types.ts               # Shared PathMetadataTuple
 │       └── walk.ts                # readAudioMetadata(): klaw walker (*.mp3, case-insensitive) + findUnaccountedAudio(): completeness sweep
 ├── scripts/
+│   ├── lint/
+│   │   └── disable-gate.mjs      # suppression-count ratchet (BASELINE, both directions)
 │   ├── build/                     # post-build steps
 │   │   └── patch-404-fallback.mjs #   patches build/404.html (title + <noscript> content, idempotent)
 │   ├── data/generate.ts           # pnpm data:generate: DataGenerator (--if-stale: Freshness gate first)
 │   ├── data/validate.ts           # pnpm data:validate: Validator report (+ ffmpeg decode), diagnostic only
-│   ├── lib/preflight.sh           # shared stage: check + lint + if-stale data gate
+│   ├── lib/preflight.sh           # shared stage: check + lint + suppression gate + if-stale data gate
 │   ├── lib/ship.sh                # shared stage: build + prune (_DAMAGED, manifest) + rsync ×2
 │   ├── deploy.sh                  # pnpm deploy = preflight + ship (test in prod; no git state)
 │   ├── release.sh                 # pnpm release <type> = gates + preflight + git chores + ship
@@ -114,6 +116,7 @@ Expensive gates run where they belong, and only there. The ffmpeg decode sweep b
 ```text
 release <type> ─┬─ gates       release.sh only: arg · clean tree (≠ CHANGELOG.md) · CHANGELOG updated
                 ├─ preflight ─┬─ check + lint                    (scripts/lib/preflight.sh)
+                │             ├─ disable-gate (suppression budget ratchet)
                 │             └─ data:generate --if-stale
                 │                 ├─ catalog fresh → print "up to date" — zero ffmpeg
                 │                 └─ audio drifted  → print drift → full generate (validate + write + manifest)
@@ -207,6 +210,19 @@ Invariants to keep when touching this area:
 - Relative imports in `packages/` and `scripts/` are extensionless (`./decode`, `./Freshness`): those sources are consumed as raw TypeScript by bundlers/tsx, never emitted and node-run. Do not homogenize across the boundary.
 - Data access: always go through `readCatalog()` in `src/lib/helpers/catalog.ts`, which memoizes and reads from `static/data/catalog.json`. Same for news: `readNews()`/helpers in `src/lib/helpers/news.ts` (both SERVER-ONLY: Node imports; never import them client-side).
 - Type imports: `Artist`, `Album`, `Track`, etc. come from `@fauxfetus/data-generator`.
+
+### Suppression lanes (lint stage 3)
+
+The lint stack assumes fixes, not suppressions. Rules:
+
+- `@ts-ignore` and `@ts-nocheck` are **banned outright** (`ban-ts-comment`); `@ts-expect-error` exists only with a real 20+ character description. Current `@ts-*` count: **0**.
+- Every `eslint-disable` directive carries an inline `-- reason` naming what makes the code acceptable (and what would replace it). Unused directives fail lint (`reportUnusedDisableDirectives: 'error'`), and `pnpm lint` runs `--max-warnings 0` — warnings are half-passes, never shipped.
+- The suppression **count is a ratchet**: `scripts/lint/disable-gate.mjs` (in preflight) fails when `BASELINE` is passed or no longer reached. New suppression = fix the code; if genuinely unavoidable, bump `BASELINE` with a reason here. Removed suppression = lower `BASELINE` to lock the win in.
+- Current budget (4/4), documented suppression-for-life (upgradeable only with code changes):
+  - `src/app.d.ts` — file-scoped `no-explicit-any` on the ambient `@regosen/gapless-5` declaration: a hand-maintained mirror of that library's genuinely `any`-typed public API.
+  - `src/lib/components/JsonLd.svelte` and `src/routes/news/[slug]/+page.svelte` — `svelte/no-at-html-tags` on the intentional `{@html}` JSON-LD `<script>` emission (payload is server-built, URL-validated data).
+  - `src/routes/+layout.svelte` — `no-unsafe-call` on the snippet render call: a svelte-eslint-parser typed-resolve false positive (single-line HTML-comment disable form is the working workaround). Re-verify on parser upgrades.
+- Lint config (`eslint.config.js`, `scripts/lint/*`, `package.json` lint script) is a **user-approval lane**: agents don't tighten, loosen, or wire around it, including adding rules or editing `BASELINE`, without an explicit request in the task.
 
 ## Build Verification
 

@@ -13,4 +13,5 @@ cd "$(dirname "$0")/../.."
 
 pnpm check
 pnpm lint
+node scripts/lint/disable-gate.mjs
 pnpm data:generate --if-stale

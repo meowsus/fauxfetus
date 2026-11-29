@@ -22,7 +22,26 @@ export default defineConfig(
 		languageOptions: {
 			globals: { ...globals.browser, ...globals.node }
 		},
+		// Unused disable directives fail the run (ESLint default is a mere
+		// warning): a directive that no longer silences anything is deleted,
+		// not left as decoration — and the suppression count can only move
+		// deliberately (gate: scripts/lint/disable-gate.mjs, AGENTS.md
+		// "Suppression lanes").
+		linterOptions: { reportUnusedDisableDirectives: 'error' },
 		rules: {
+			// Suppression wall (stage 3 of the lint-maximalism rollout):
+			// ts-ignore and ts-nocheck are banned outright, and expect-error
+			// only counts with a real description — @ts-expect-error without
+			// one is just an untracked ts-ignore.
+			'@typescript-eslint/ban-ts-comment': [
+				'error',
+				{
+					minimumDescriptionLength: 20,
+					'ts-expect-error': 'allow-with-description',
+					'ts-ignore': true,
+					'ts-nocheck': true
+				}
+			],
 			'@typescript-eslint/consistent-type-imports': 'error',
 			// Static utility classes (e.g. ripper's Apev2Writer) are allowed;
 			// instance-holding classes with only statics stay forbidden.
@@ -47,7 +66,7 @@ export default defineConfig(
 	// cognitive-complexity growth in agent repos without committed config)
 	// is the reason.
 	{
-		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.ts', 'eslint.config.js', 'scripts/build/*.mjs'],
+		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.ts', 'eslint.config.js', 'scripts/**/*.mjs'],
 		plugins: { sonarjs },
 		rules: {
 			complexity: ['error', 12],
@@ -62,7 +81,7 @@ export default defineConfig(
 	// File length is capped for .ts only: Svelte components are exempt
 	// (the Player is deliberately large), stage-0 policy.
 	{
-		files: ['**/*.ts', 'eslint.config.js', 'scripts/build/*.mjs'],
+		files: ['**/*.ts', 'eslint.config.js', 'scripts/**/*.mjs'],
 		rules: { 'max-lines': ['error', { max: 400 }] }
 	},
 	// Deterministic ordering for readable diffs (stage 2). Key-ordered object
@@ -91,7 +110,7 @@ export default defineConfig(
 			'**/*.svelte.js',
 			'**/*.ts',
 			'eslint.config.js',
-			'scripts/build/*.mjs'
+			'scripts/**/*.mjs'
 		],
 		languageOptions: {
 			parserOptions: {
