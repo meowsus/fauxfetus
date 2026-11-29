@@ -2,14 +2,13 @@ import type { Album, Artist, Recommendations } from './Types';
 
 /**
  * Collect the COMPOSER tag values of one album's tracks into `composers`.
- * Compilation-album tracks are excluded because their COMPOSER values are
- * one-off cross-artist credits, not "band members" of any single artist.
+ * Comp/split releases are excluded structurally: they are first-class
+ * Compilation records outside the artist→album graph, so their one-off
+ * cross-artist COMPOSER credits can't leak into anyone's composer set.
  * The literal 'Unknown' (case-insensitive) is filtered out as a placeholder
  * for members whose name wasn't recorded.
  */
 function collectAlbumComposers(album: Album, composers: Set<string>): void {
-	if (album.isCompilation) return;
-
 	for (const track of album.tracks) {
 		const apeTags = track.metadata?.native['APEv2'] ?? [];
 		for (const tag of apeTags) {

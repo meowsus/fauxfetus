@@ -3,10 +3,12 @@ import fs from 'fs-extra';
 import path from 'path';
 import {
 	apev2Tags,
-	backfillCompilations,
+	assignAppearsOn,
 	buildCatalog,
 	buildCatalogJson,
+	buildCompilations,
 	buildMetadataDictionary,
+	mergeCompilationArtists,
 	metadataToTrack,
 	sortCatalog,
 	type MetadataDictionary
@@ -15,7 +17,7 @@ import { Freshness, MANIFEST_FILENAME } from './Freshness';
 import { buildComposerSets, buildRecommendations } from './Recommendations';
 import type { SearchIndexFile } from './SearchIndex';
 import { buildTrackMetadataLookup } from './TrackMetadata';
-import type { Artist } from './Types';
+import type { Catalog } from './Types';
 
 export type { PathMetadataTuple };
 
@@ -27,7 +29,7 @@ export class DataGenerator {
 	private compilationsMp3Metadata: PathMetadataTuple[] = [];
 
 	private metadataDictionary: MetadataDictionary = {};
-	private catalog: Artist[] = [];
+	private catalog: Catalog = { artists: [], compilations: [] };
 
 	private constructor(readPath: string, writePath: string) {
 		this.readPath = readPath;
@@ -110,7 +112,7 @@ export class DataGenerator {
 
 	private async writeCatalogJson(): Promise<void> {
 		await fs.writeJson(path.join(this.writePath, 'catalog.json'), buildCatalogJson(this.catalog));
-	}
+	} // placeholder-keep
 
 	private async writeTrackMetadataJson(): Promise<void> {
 		await fs.writeJson(
@@ -128,37 +130,54 @@ export class DataGenerator {
 	}
 
 	/**
-	 * Lean client-side search index for the global header search, nested
-	 * artist → album → track (each name/slug serialized once). Already
-	 * sorted (catalog sorting ran before this), so client-side inflation
-	 * and filtering can take the top matches without re-ranking.
+	 * Lean client-side search index for the global header search: nested
+	 * artist → album → track nodes (each name/slug serialized once) plus
+	 * one flat compilation node per first-class release. Already sorted
+	 * (catalog sorting ran before this), so client-side inflation and
+	 * filtering can take the top matches without re-ranking.
 	 */
 	private async writeSearchIndexJson(): Promise<void> {
-		const file: SearchIndexFile = this.catalog.map((artist) => ({
-			type: 'artist',
-			name: artist.name,
-			slug: artist.slug,
-			albums: artist.albums.map((album) => ({
-				type: 'album',
-				name: album.name,
-				slug: album.slug,
-				tracks: album.tracks.map((track) => ({
-					type: 'track',
+		const file: SearchIndexFile = [
+			...this.catalog.artists.map((artist) => ({
+				type: 'artist' as const,
+				name: artist.name,
+				slug: artist.slug,
+				albums: artist.albums.map((album) => ({
+					type: 'album' as const,
+					name: album.name,
+					slug: album.slug,
+					tracks: album.tracks.map((track) => ({
+						type: 'track' as const,
+						name: track.name,
+						slug: track.slug,
+						...(track.artistSlug !== artist.slug && {
+							artistSlug: track.artistSlug,
+							artistName: track.artistName
+						})
+					}))
+				}))
+			})),
+			...this.catalog.compilations.map((compilation) => ({
+				type: 'compilation' as const,
+				name: compilation.name,
+				slug: compilation.slug,
+				kind: compilation.kind,
+				tracks: compilation.tracks.map((track) => ({
+					type: 'track' as const,
 					name: track.name,
 					slug: track.slug,
-					...(track.artistSlug !== artist.slug && {
-						artistSlug: track.artistSlug,
-						artistName: track.artistName
-					})
+					artistSlug: track.artistSlug,
+					artistName: track.artistName,
+					compilation: true
 				}))
 			}))
-		}));
+		];
 
 		await fs.writeJson(path.join(this.writePath, 'search-index.json'), file);
 	}
 
 	private async writeRecommendationsJson(): Promise<void> {
-		const composerSets = buildComposerSets(this.catalog);
+		const composerSets = buildComposerSets(this.catalog.artists);
 		const graph = buildRecommendations(composerSets);
 
 		await fs.writeJson(path.join(this.writePath, 'recommendations.json'), graph);
@@ -169,9 +188,19 @@ export class DataGenerator {
 		await this.emptyWritePath();
 		this.sortMp3MetadataByPath();
 		this.metadataDictionary = buildMetadataDictionary(this.mp3Metadata);
-		backfillCompilations(this.compilationsMp3Metadata, this.metadataDictionary);
-		this.catalog = buildCatalog(this.metadataDictionary);
+
+		// Own albums per artist; comp/split releases are first-class records
+		// (one per release), never duplicated into artist album lists.
+		const artists = buildCatalog(this.metadataDictionary);
+		const compilations = buildCompilations(this.compilationsMp3Metadata);
+
+		// Comp-only performers get a stub artist surviving off appearsOn.
+		mergeCompilationArtists(artists, compilations);
+		assignAppearsOn(artists, compilations);
+
+		this.catalog = { artists, compilations };
 		sortCatalog(this.catalog);
+
 		await this.writeCatalogJson();
 		await this.writeTrackMetadataJson();
 		await this.writeTracksJson();

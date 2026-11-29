@@ -49,6 +49,10 @@ export interface Track {
 	albumSlug: string;
 	albumName: string;
 
+	/** True when the track's audio lives under `_COMPS/` or `_SPLITS/` —
+	 * i.e. the track belongs to a first-class Compilation release rather
+	 * than an artist's own album. Used by site helpers to branch placement
+	 * paths (comp tracks route under `/compilations/…`). */
 	isCompilation: boolean;
 
 	audioUrl: string;
@@ -63,8 +67,33 @@ export interface Album {
 	artistName: string;
 
 	tracks: Track[];
+}
 
-	isCompilation: boolean;
+/** Top-level umbrella for comps and splits (one record per release, never
+ * per-artist copies). `kind` comes from the audio tree directory:
+ * `_COMPS/` → `compilation`, `_SPLITS/` → `split`. */
+export type CompilationKind = 'compilation' | 'split';
+
+export interface Compilation {
+	slug: string;
+	name: string;
+
+	kind: CompilationKind;
+
+	/** Every performing artist on the release, sorted The-stripped. */
+	artists: { slug: string; name: string }[];
+
+	/** The release's own tracklist, sorted by track number. Each track
+	 * carries its true performing artist and `isCompilation: true`. */
+	tracks: Track[];
+}
+
+/** An artist's appearance on a Compilation — the site renders these as
+ * the artist page's "Appears on" section. */
+export interface AppearsOn {
+	slug: string;
+	name: string;
+	kind: CompilationKind;
 }
 
 export interface Artist {
@@ -72,6 +101,18 @@ export interface Artist {
 	name: string;
 
 	albums: Album[];
+
+	/** Comp/split releases this artist performs on, sorted The-stripped.
+	 * Comp-only artists exist solely through this field (empty `albums`). */
+	appearsOn: AppearsOn[];
+}
+
+/** Shape of `static/data/catalog.json`. First-class releases: every
+ * comp/split exists once under `compilations`; artists never carry
+ * duplicated copies of comp albums. */
+export interface Catalog {
+	artists: Artist[];
+	compilations: Compilation[];
 }
 
 export type Recommendations = Record<string, string[]>;
