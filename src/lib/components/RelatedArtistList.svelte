@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 
 	interface Props {
-		artists: Array<{ slug: string; name: string }>;
+		artists: { slug: string; name: string }[];
 	}
 
 	let { artists }: Props = $props();

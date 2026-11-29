@@ -38,7 +38,7 @@ export function ogMeta({
 	type?: string;
 	image?: string;
 }): Record<string, string> {
-	const ogImage = image || DEFAULT_OG_IMAGE;
+	const ogImage = image ?? DEFAULT_OG_IMAGE;
 	return {
 		'og:url': url,
 		'og:type': type,
@@ -81,7 +81,7 @@ export function jsonLdCollectionPage(url: string, name: string) {
 export function jsonLdMusicGroup(artist: {
 	name: string;
 	slug: string;
-	albums?: Array<{ name: string; slug: string }>;
+	albums?: { name: string; slug: string }[];
 }) {
 	const ld: Record<string, unknown> = {
 		'@context': 'https://schema.org',
@@ -110,7 +110,7 @@ export function jsonLdMusicGroup(artist: {
  */
 export function jsonLdRelatedArtists(
 	sourceArtist: { name: string; slug: string },
-	relatedArtists: Array<{ name: string; slug: string }>
+	relatedArtists: { name: string; slug: string }[]
 ) {
 	return {
 		'@context': 'https://schema.org',
@@ -140,7 +140,7 @@ export function jsonLdMusicAlbum(album: {
 	slug: string;
 	artistSlug: string;
 	artistName: string;
-	tracks?: Array<{ name: string; slug: string; number: number | null }>;
+	tracks?: { name: string; slug: string; number: number | null }[];
 }) {
 	const ld: Record<string, unknown> = {
 		'@context': 'https://schema.org',
@@ -223,7 +223,7 @@ export function jsonLdBlogPosting(post: {
 }
 
 /** BreadcrumbList JSON-LD for structured breadcrumb data. */
-export function jsonLdBreadcrumb(items: Array<{ name: string; href?: string }>) {
+export function jsonLdBreadcrumb(items: { name: string; href?: string }[]) {
 	return {
 		'@context': 'https://schema.org',
 		'@type': 'BreadcrumbList',

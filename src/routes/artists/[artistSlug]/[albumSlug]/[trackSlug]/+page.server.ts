@@ -4,7 +4,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const entries = async () => {
-	const entries: Array<{ artistSlug: string; albumSlug: string; trackSlug: string }> = [];
+	const entries: { artistSlug: string; albumSlug: string; trackSlug: string }[] = [];
 
 	const catalog = await readCatalog();
 
@@ -32,11 +32,11 @@ export const load: PageServerLoad = async ({ params }) => {
 
 	if (!album) throw error(404, 'Album not found');
 
-	const trackIndex = album.tracks.findIndex((track) => track.slug === trackSlug);
+	const fullTrack = album.tracks.find((track) => track.slug === trackSlug);
 
-	if (trackIndex === -1) throw error(404, 'Track not found');
+	if (fullTrack === undefined) throw error(404, 'Track not found');
 
-	const fullTrack = album.tracks[trackIndex];
+	const trackIndex = album.tracks.indexOf(fullTrack);
 
 	const track = {
 		slug: fullTrack.slug,

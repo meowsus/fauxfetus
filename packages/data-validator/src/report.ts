@@ -55,8 +55,9 @@ export function printValidationReport(
 const groupByPath = (failures: { path: string; error: Error }[]): Map<string, Error[]> => {
 	const grouped = new Map<string, Error[]>();
 	for (const { path: filePath, error } of failures) {
-		if (!grouped.has(filePath)) grouped.set(filePath, []);
-		grouped.get(filePath)!.push(error);
+		const list = grouped.get(filePath) ?? [];
+		list.push(error);
+		grouped.set(filePath, list);
 	}
 	return grouped;
 };

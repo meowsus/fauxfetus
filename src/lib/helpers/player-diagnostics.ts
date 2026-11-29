@@ -23,7 +23,11 @@ const MAX_VALUE_CHARS = 160;
 export type PlayerDiagEvent = string;
 export type PlayerDiagData = Record<string, string | number | boolean>;
 
-type PlayerDiagEntry = { t: string; e: PlayerDiagEvent; d?: PlayerDiagData };
+interface PlayerDiagEntry {
+	t: string;
+	e: PlayerDiagEvent;
+	d?: PlayerDiagData;
+}
 
 let entries: PlayerDiagEntry[] | null = null;
 

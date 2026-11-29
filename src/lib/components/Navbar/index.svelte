@@ -9,7 +9,7 @@
 	const playerActionsStore = getPlayerActions();
 
 	function handleRadioStart(): void {
-		startRadio(playerStore, $playerActionsStore);
+		void startRadio(playerStore, $playerActionsStore);
 	}
 </script>
 

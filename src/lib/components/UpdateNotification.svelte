@@ -10,12 +10,14 @@
 		// so long-running PWAs discover new versions
 		const interval = setInterval(
 			() => {
-				updated.check();
+				void updated.check();
 			},
 			30 * 60 * 1000
 		);
 
-		return () => clearInterval(interval);
+		return () => {
+			clearInterval(interval);
+		};
 	});
 </script>
 

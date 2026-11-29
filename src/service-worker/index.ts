@@ -102,7 +102,7 @@ const CACHE = `cache-${version}-${cacheContract(ASSETS)}`;
 
 self.addEventListener('install', (event: ExtendableEvent) => {
 	// Activate immediately instead of waiting for existing tabs to close
-	self.skipWaiting();
+	void self.skipWaiting();
 
 	async function addFilesToCache() {
 		const cache = await caches.open(CACHE);

@@ -5,7 +5,7 @@
 	let {
 		artists
 	}: {
-		artists: Array<{ slug: string; name: string; albumCount: number }>;
+		artists: { slug: string; name: string; albumCount: number }[];
 	} = $props();
 
 	/** Letter bin = first character of the name, with "The" prefixes ignored —
@@ -23,7 +23,7 @@
 		letter === '#' ? 'artists-other' : `artists-${letter.toLowerCase()}`;
 
 	const groups = $derived.by(() => {
-		const map = new SvelteMap<string, Array<{ slug: string; name: string; albumCount: number }>>();
+		const map = new SvelteMap<string, { slug: string; name: string; albumCount: number }[]>();
 		for (const artist of artists) {
 			const letter = letterFor(artist.name);
 			const bucket = map.get(letter) ?? [];

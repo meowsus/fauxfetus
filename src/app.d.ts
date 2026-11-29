@@ -17,7 +17,7 @@ export {};
 /* eslint-disable @typescript-eslint/no-explicit-any -- types mirror the library's actual API */
 declare module '@regosen/gapless-5' {
 	export class Gapless5 {
-		constructor(options?: { [key: string]: any });
+		constructor(options?: Record<string, any>);
 
 		// Properties
 		hasGUI: boolean;
@@ -91,7 +91,7 @@ declare module '@regosen/gapless-5' {
 		setCrossfade: (duration: number) => void;
 		setCrossfadeShape: (shape: any) => void;
 		setPlaybackRate: (rate: number) => void;
-		mapKeys: (keyOptions: { [key: string]: string }) => void;
+		mapKeys: (keyOptions: Record<string, string>) => void;
 		shuffle: (preserveCurrent?: boolean) => void;
 		toggleShuffle: () => void;
 	}

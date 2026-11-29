@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const entries = async () => {
-	const entries: Array<{ artistSlug: string; albumSlug: string }> = [];
+	const entries: { artistSlug: string; albumSlug: string }[] = [];
 
 	const catalog = await readCatalog();
 

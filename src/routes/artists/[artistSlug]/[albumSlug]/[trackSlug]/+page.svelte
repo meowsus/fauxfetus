@@ -35,7 +35,7 @@
 	// the first track's data and go stale, so these must be `$derived`.
 	const artistHref = $derived(`artists/${data.track.artistSlug}` as const);
 	const albumHref = $derived(`${artistHref}/${data.track.albumSlug}` as const);
-	const audioFilename = $derived(data.track.audioUrl.split('/').pop() || 'track.mp3');
+	const audioFilename = $derived(data.track.audioUrl.split('/').pop() ?? 'track.mp3');
 	const trackNumber = $derived(data.track.number ?? data.startIndex + 1);
 	const trackNumberLabel = $derived(trackNumber < 10 ? `0${trackNumber}` : String(trackNumber));
 

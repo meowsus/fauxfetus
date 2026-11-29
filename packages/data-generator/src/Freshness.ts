@@ -129,23 +129,24 @@ export class Freshness {
 	 */
 	private static async readManifest(manifestPath: string): Promise<AudioInventoryEntry[] | null> {
 		try {
-			const manifest = await fs.readJson(manifestPath);
-			const plausible =
-				Array.isArray(manifest) &&
-				manifest.every(
-					(entry) =>
-						entry !== null &&
-						entry !== undefined &&
-						typeof entry === 'object' &&
-						typeof entry.path === 'string' &&
-						typeof entry.size === 'number' &&
-						typeof entry.mtimeMs === 'number'
-				);
-			return plausible ? (manifest as AudioInventoryEntry[]) : null;
+			const manifest: unknown = await fs.readJson(manifestPath);
+			const plausible = Array.isArray(manifest) && manifest.every(isPlausibleAudioInventoryEntry);
+			return plausible ? manifest : null;
 		} catch {
 			return null;
 		}
 	}
 }
+
+/** Runtime shape check for one manifest row (path/size/mtimeMs). */
+const isPlausibleAudioInventoryEntry = (entry: unknown): entry is AudioInventoryEntry => {
+	if (typeof entry !== 'object' || entry === null) return false;
+	const record = entry as Record<string, unknown>;
+	return (
+		typeof record.path === 'string' &&
+		typeof record.size === 'number' &&
+		typeof record.mtimeMs === 'number'
+	);
+};
 
 export type { AudioInventoryEntry };

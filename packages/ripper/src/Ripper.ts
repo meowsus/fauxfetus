@@ -149,7 +149,7 @@ export class Ripper {
 	private async promptComposers(composerDefaults: string[]): Promise<string> {
 		const composers: string[] = [];
 		let i = 0;
-		while (true) {
+		for (;;) {
 			const next = await input({
 				message:
 					i === 0 ? 'Composer (blank for Unknown):' : 'Add another composer (blank to finish):',

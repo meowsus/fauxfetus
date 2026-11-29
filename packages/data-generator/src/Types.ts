@@ -34,7 +34,7 @@ export interface PrunedMetadata {
 		disk: { no: number | null; of: number | null } | undefined;
 	};
 	/** String-valued APEv2 tags. Object-valued (cover art) tags are dropped. */
-	native: { APEv2: Array<{ id: string; value: string }> };
+	native: { APEv2: { id: string; value: string }[] };
 }
 
 export type TrackMetadataLookup = Record<string, PrunedMetadata>;

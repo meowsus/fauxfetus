@@ -28,7 +28,7 @@
 </svelte:head>
 
 <div class="mast">
-	<h1>{status ?? 'error'}</h1>
+	<h1>{status}</h1>
 </div>
 <p class="note">{message}</p>
 <p class="endcap"><a class="cap" href={resolve('/')}>← Home</a></p>

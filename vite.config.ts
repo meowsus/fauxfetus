@@ -7,7 +7,9 @@ import { defineConfig } from 'vite';
 import devtoolsJson from 'vite-plugin-devtools-json';
 
 const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+	version: string;
+};
 
 // SvelteKit 3: svelte.config.js no longer exists — every option that used to
 // live in config.kit.* (plus Svelte options like preprocess) is passed

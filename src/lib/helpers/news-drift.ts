@@ -63,7 +63,7 @@ export function resolveMusicGroup(
 /** Hand-typed prose links to the catalog get the same drift protection. */
 export function validateProseLinks(raw: RawNewsFile, index: CatalogIndex): void {
 	for (const match of raw.raw.matchAll(PROSE_ARTIST_LINK_RE)) {
-		const href = match[1].replace(/\/+$/, '');
+		const href = match[1]?.replace(/\/+$/, '') ?? '';
 		const segments = href.split('/').filter(Boolean);
 		const artistSlug = segments[1];
 		const albumSlug = segments[2];
@@ -77,8 +77,7 @@ export function validateProseLinks(raw: RawNewsFile, index: CatalogIndex): void 
 			}
 		} else if (segments.length === 3) {
 			const artist = artistSlug !== undefined ? index.artistBySlug.get(artistSlug) : undefined;
-			const hasAlbum =
-				artist !== undefined && artist.albums.some((album) => album.slug === albumSlug);
+			const hasAlbum = artist?.albums.some((album) => album.slug === albumSlug) ?? false;
 			if (!hasAlbum) {
 				index.errors.push(`${fileRef} no album "${albumSlug}" under artist "${artistSlug}"`);
 			}

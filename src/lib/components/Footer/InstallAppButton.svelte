@@ -30,8 +30,8 @@
 
 	function handleInstallClick() {
 		if (!installPrompt) return;
-		installPrompt.prompt();
-		installPrompt.userChoice.then((choice) => {
+		void installPrompt.prompt();
+		void installPrompt.userChoice.then((choice) => {
 			if (choice.outcome === 'accepted') installPrompt = null;
 		});
 	}

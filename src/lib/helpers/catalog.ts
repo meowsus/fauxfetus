@@ -13,7 +13,7 @@ export const readCatalog = async (): Promise<Artist[]> => {
 	if (catalogMemo.length > 0) return catalogMemo;
 
 	const catalogPath = join(process.cwd(), 'static', 'data', 'catalog.json');
-	const catalog = await fs.readJson(catalogPath);
+	const catalog = (await fs.readJson(catalogPath)) as Artist[];
 
 	catalogMemo = catalog;
 

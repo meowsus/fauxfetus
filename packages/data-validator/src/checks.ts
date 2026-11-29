@@ -55,43 +55,31 @@ export function validateApeTags(path: string, metadata: IAudioMetadata): void {
 
 	const album = tags.filter((item) => item.id === 'ALBUM');
 
-	if (!album) {
-		throw new ApeTagValidationError(path, 'No album name', tags);
-	}
-
 	if (album.length > 1) {
 		throw new ApeTagValidationError(path, 'Too many albums', tags);
 	}
 
-	if (typeof album[0].value !== 'string') {
+	if (typeof album[0]?.value !== 'string') {
 		throw new ApeTagValidationError(path, 'Album name not a string', tags);
 	}
 
 	const artist = tags.filter((item) => item.id === 'ARTIST');
 
-	if (!artist) {
-		throw new ApeTagValidationError(path, 'No artist name', tags);
-	}
-
 	if (artist.length > 1) {
 		throw new ApeTagValidationError(path, 'Too many artists', tags);
 	}
 
-	if (typeof artist[0].value !== 'string') {
+	if (typeof artist[0]?.value !== 'string') {
 		throw new ApeTagValidationError(path, 'Artist name not a string', tags);
 	}
 
 	const title = tags.filter((item) => item.id === 'TITLE');
 
-	if (!title) {
-		throw new ApeTagValidationError(path, 'Not track title', tags);
-	}
-
 	if (title.length > 1) {
 		throw new ApeTagValidationError(path, 'Too many track titles', tags);
 	}
 
-	if (typeof title[0].value !== 'string') {
+	if (typeof title[0]?.value !== 'string') {
 		throw new ApeTagValidationError(path, 'Track title not a string', tags);
 	}
 
@@ -99,7 +87,7 @@ export function validateApeTags(path: string, metadata: IAudioMetadata): void {
 
 	if (compilation.length > 1) {
 		throw new ApeTagValidationError(path, 'Too many compilation entries', tags);
-	} else if (compilation.length === 1 && typeof compilation[0].value !== 'string') {
+	} else if (compilation.length === 1 && typeof compilation[0]?.value !== 'string') {
 		throw new ApeTagValidationError(path, 'Compilation value not a string', tags);
 	}
 

@@ -15,9 +15,9 @@ export async function GET() {
 	const baseUrl = BASE_URL;
 
 	const dataPath = join(process.cwd(), 'static', 'data', 'catalog.json');
-	const artists: Artist[] = await fs.readJson(dataPath);
+	const artists = (await fs.readJson(dataPath)) as Artist[];
 
-	const today = new Date().toISOString().split('T')[0];
+	const today = new Date().toISOString().slice(0, 10);
 
 	const urls: string[] = [];
 

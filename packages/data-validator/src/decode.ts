@@ -66,7 +66,7 @@ function checkDecode(absPath: string): Promise<DecodeCheckResult> {
 		);
 
 		let stderr = '';
-		child.stderr?.on('data', (chunk) => {
+		child.stderr.on('data', (chunk) => {
 			if (stderr.length < STDERR_CAP_CHARS) stderr += String(chunk);
 		});
 
@@ -95,13 +95,19 @@ export async function checkDecodes(
 	const total = paths.length;
 	const poolSize = Math.max(1, Math.min(concurrency, total));
 	const results: DecodeCheckResult[] = [];
-	let next = 0;
 	let done = 0;
 
+	// Shared iterator: `next()` is synchronous, so pulling from one cursor
+	// across concurrent workers hands out each index exactly once, in
+	// input order — no shared mutable counter needed.
+	const jobs = paths.entries();
+
 	const workers = Array.from({ length: poolSize }, async () => {
-		while (next < total) {
-			const index = next++;
-			results[index] = await checkDecode(paths[index]);
+		for (;;) {
+			const step = jobs.next();
+			if (step.done) return;
+			const [index, absPath] = step.value;
+			results[index] = await checkDecode(absPath);
 			done += 1;
 			onProgress?.(done, total);
 		}

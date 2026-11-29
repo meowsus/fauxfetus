@@ -166,8 +166,12 @@
 		play: doPlay,
 		pause: doPause,
 		togglePlay: doTogglePlay,
-		prev: () => doPrev('ui'),
-		next: () => doNext('ui'),
+		prev: () => {
+			doPrev('ui');
+		},
+		next: () => {
+			doNext('ui');
+		},
 		// onplay syncs the store index, so a bare gotoTrack is enough
 		jumpTo: doJumpTo
 	};
@@ -238,9 +242,7 @@
 	function handleTimeUpdate(currentTimeMs: number, currentTrackIndex: number): void {
 		pendingTimeMs = currentTimeMs;
 		pendingTrackIndex = currentTrackIndex;
-		if (rafId === null) {
-			rafId = requestAnimationFrame(flushTimeUpdate);
-		}
+		rafId ??= requestAnimationFrame(flushTimeUpdate);
 	}
 
 	function flushTimeUpdate(): void {
@@ -372,15 +374,19 @@
 
 		navigator.mediaSession.setActionHandler('pause', doPause);
 
-		navigator.mediaSession.setActionHandler('previoustrack', () => doPrev('mediasession'));
+		navigator.mediaSession.setActionHandler('previoustrack', () => {
+			doPrev('mediasession');
+		});
 
-		navigator.mediaSession.setActionHandler('nexttrack', () => doNext('mediasession'));
+		navigator.mediaSession.setActionHandler('nexttrack', () => {
+			doNext('mediasession');
+		});
 	}
 
 	// ── Lifecycle ──────────────────────────────────────────────────────
 
 	onMount(() => {
-		import('@regosen/gapless-5').then(({ Gapless5 }) => {
+		void import('@regosen/gapless-5').then(({ Gapless5 }) => {
 			player = new Gapless5({
 				// WebAudio (AudioContext/AudioBufferSourceNode) is suspended by mobile
 				// browsers when the screen is off, causing clicks/pops and eventual
@@ -510,7 +516,9 @@
 		const dur = Math.min(400, 180 + Math.abs(delta) * 0.25);
 		const t0 = performance.now();
 		let raf = 0;
-		const stop = () => cancelAnimationFrame(raf);
+		const stop = () => {
+			cancelAnimationFrame(raf);
+		};
 		const step = (now: number) => {
 			const t = Math.min(1, (now - t0) / dur);
 			q.scrollTop = from + delta * (1 - Math.pow(1 - t, 3)); // ease-out cubic
@@ -561,16 +569,22 @@
 </script>
 
 <svelte:window
-	onkeydown={(e) => {
+	onkeydown={(e: KeyboardEvent) => {
 		if (e.key === 'Escape') queueOpen = false;
 	}}
-	ononline={() => logPlayerEvent('network', { state: 'online' })}
-	onoffline={() => logPlayerEvent('network', { state: 'offline' })}
+	ononline={() => {
+		logPlayerEvent('network', { state: 'online' });
+	}}
+	onoffline={() => {
+		logPlayerEvent('network', { state: 'offline' });
+	}}
 />
 
 <svelte:document
 	onpointerdown={handleDocumentPointerdown}
-	onvisibilitychange={() => logPlayerEvent('visibility', { state: document.visibilityState })}
+	onvisibilitychange={() => {
+		logPlayerEvent('visibility', { state: document.visibilityState });
+	}}
 />
 
 {#if currentTrack}
@@ -606,7 +620,9 @@
 									<button
 										type="button"
 										aria-current={current ? 'true' : undefined}
-										onclick={() => $playerActionsStore.jumpTo(i)}
+										onclick={() => {
+											$playerActionsStore.jumpTo(i);
+										}}
 									>
 										<span class="no tnum">{i + 1}</span>
 										<span class="qmain">
@@ -666,7 +682,9 @@
 						type="button"
 						class="glyph"
 						aria-label="Previous track"
-						onclick={() => $playerActionsStore.prev()}
+						onclick={() => {
+							$playerActionsStore.prev();
+						}}
 					>
 						<svg
 							width="16"
@@ -686,7 +704,9 @@
 						type="button"
 						class="glyph play"
 						aria-label={isPlaying ? 'Pause' : 'Play'}
-						onclick={() => $playerActionsStore.togglePlay()}
+						onclick={() => {
+							$playerActionsStore.togglePlay();
+						}}
 					>
 						{#if isPlaying}
 							<svg
@@ -714,7 +734,9 @@
 						type="button"
 						class="glyph"
 						aria-label="Next track"
-						onclick={() => $playerActionsStore.next()}
+						onclick={() => {
+							$playerActionsStore.next();
+						}}
 					>
 						<svg
 							width="16"

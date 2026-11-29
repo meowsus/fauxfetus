@@ -47,6 +47,8 @@
 <Navbar />
 
 <main id="main" tabindex="-1">
+	<!-- svelte-eslint-parser mis-resolves snippet render calls under typed linting; children is a Snippet -->
+	<!-- eslint-disable-next-line @typescript-eslint/no-unsafe-call -->
 	{@render children()}
 </main>
 

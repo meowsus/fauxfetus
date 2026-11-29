@@ -12,13 +12,13 @@ let lookupPromise: Promise<TrackMetadataLookup> | null = null;
 const HIDDEN_APEV2_IDS = new Set(['COMPOSER']);
 
 const pruneHiddenTags = (metadata: PrunedMetadata): PrunedMetadata =>
-	metadata.native?.APEv2?.length
+	metadata.native.APEv2.length
 		? {
 				...metadata,
 				native: {
 					...metadata.native,
 					APEv2: metadata.native.APEv2.filter(
-						(tag) => !HIDDEN_APEV2_IDS.has(String(tag.id).trim().toUpperCase())
+						(tag) => !HIDDEN_APEV2_IDS.has(tag.id.trim().toUpperCase())
 					)
 				}
 			}
@@ -52,7 +52,7 @@ const loadLookup = async (): Promise<TrackMetadataLookup> => {
 			lookupMemo = data;
 			return data;
 		})
-		.catch((err) => {
+		.catch((err: unknown) => {
 			// Allow retry on next call if the read failed (e.g. first call
 			// raced with generate:data in dev).
 			lookupPromise = null;

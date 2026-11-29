@@ -65,8 +65,8 @@
 	 * generation's flat array — so flat payloads are accepted as-is. */
 	function readSearchIndex(payload: unknown): SearchIndexEntry[] {
 		if (!Array.isArray(payload)) throw new Error('Unexpected search index shape');
-		const [first] = payload;
-		if (first == null || !('albums' in first)) {
+		const [first] = payload as unknown[];
+		if (first == null || typeof first !== 'object' || !('albums' in first)) {
 			return payload as SearchIndexEntry[];
 		}
 
@@ -189,14 +189,22 @@
 			let rowMin = i;
 			for (let j = 1; j <= width; j += 1) {
 				const cost = token[i - 1] === word[j - 1] ? 0 : 1;
-				const distance = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+				// DP bounds guarantee all three reads are in range; the `?? 0`
+				// only satisfies `noUncheckedIndexedAccess`.
+				const distance = Math.min(
+					(previous[j] ?? 0) + 1,
+					(current[j - 1] ?? 0) + 1,
+					(previous[j - 1] ?? 0) + cost
+				);
 				current.push(distance);
 				if (distance < rowMin) rowMin = distance;
 			}
 			if (rowMin > budget) return budget + 1;
 			previous = current;
 		}
-		const distance = previous[width];
+		// The final row is always `width + 1` entries by construction; the
+		// fallback lands in the same "over budget" branch if it ever was not.
+		const distance = previous[width] ?? budget + 1;
 		return distance <= budget ? distance : budget + 1;
 	}
 
@@ -226,7 +234,10 @@
 		 * (every token hit by prefix/infix, no typo help) vs fuzzy (some
 		 * token needed corrected spelling). Within a bucket, higher score
 		 * wins; ties keep catalog order. */
-		type Candidate = { entry: SearchIndexEntry; order: number };
+		interface Candidate {
+			entry: SearchIndexEntry;
+			order: number;
+		}
 		const strong: Candidate[] = [];
 		const fuzzy: Candidate[] = [];
 		const seen: string[] = [];
@@ -234,6 +245,7 @@
 
 		for (let index = 0; index < entries.length; index += 1) {
 			const entry = entries[index];
+			if (entry === undefined) continue;
 			const key = entryKey(entry);
 			if (seen.includes(key)) continue;
 

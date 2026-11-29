@@ -1,4 +1,5 @@
 import type { IAudioMetadata, PathMetadataTuple } from '@fauxfetus/data-validator';
+import { apev2Tags } from './CatalogBuilder';
 import type { PrunedMetadata, TrackMetadataLookup } from './Types';
 
 /**
@@ -9,30 +10,30 @@ import type { PrunedMetadata, TrackMetadataLookup } from './Types';
  * is dropped — it's not displayed and it's the bulk of the bloat.
  */
 export function pruneTrackMetadata(metadata: IAudioMetadata): PrunedMetadata {
-	const nativeApev2 = (metadata.native?.APEv2 ?? []).filter(
+	const nativeApev2 = apev2Tags(metadata).filter(
 		(tag): tag is { id: string; value: string } => typeof tag.value === 'string'
 	);
 
-	const trackNo = metadata.common?.trackNumber ?? null;
-	const trackOf = metadata.common?.trackTotal ?? null;
-	const diskNo = metadata.common?.discNumber ?? null;
-	const diskOf = metadata.common?.discTotal ?? null;
+	const trackNo = metadata.common.trackNumber ?? null;
+	const trackOf = metadata.common.trackTotal ?? null;
+	const diskNo = metadata.common.discNumber ?? null;
+	const diskOf = metadata.common.discTotal ?? null;
 
 	return {
 		format: {
-			container: metadata.format?.container,
-			codec: metadata.format?.codec,
-			codecProfile: metadata.format?.codecProfile,
-			bitrate: metadata.format?.bitrate,
-			sampleRate: metadata.format?.sampleRate,
-			numberOfChannels: metadata.format?.numberOfChannels,
-			duration: metadata.format?.duration,
-			lossless: metadata.format?.lossless
+			container: metadata.format.container,
+			codec: metadata.format.codec,
+			codecProfile: metadata.format.codecProfile,
+			bitrate: metadata.format.bitrate,
+			sampleRate: metadata.format.sampleRate,
+			numberOfChannels: metadata.format.numberOfChannels,
+			duration: metadata.format.duration,
+			lossless: metadata.format.lossless
 		},
 		common: {
-			title: metadata.common?.title,
-			artist: metadata.common?.artist,
-			album: metadata.common?.album,
+			title: metadata.common.title,
+			artist: metadata.common.artist,
+			album: metadata.common.album,
 			track: trackNo != null || trackOf != null ? { no: trackNo, of: trackOf } : undefined,
 			disk: diskNo != null || diskOf != null ? { no: diskNo, of: diskOf } : undefined
 		},

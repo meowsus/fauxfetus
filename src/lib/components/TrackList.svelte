@@ -44,7 +44,9 @@
 				type="button"
 				class="cap dim"
 				aria-label={`Play ${track.name} by ${track.artistName}`}
-				onclick={() => $actionsStore.loadPlaylist(tracks, index, { isRadio: false })}
+				onclick={() => {
+					$actionsStore.loadPlaylist(tracks, index, { isRadio: false });
+				}}
 			>
 				{playing ? 'playing' : 'play'}
 			</button>

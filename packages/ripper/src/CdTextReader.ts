@@ -68,13 +68,18 @@ export class CdTextReader {
 	 */
 	private exec(args: string[]): Promise<{ stdout: string; stderr: string }> {
 		return new Promise((resolve, reject) => {
-			execFile('cdrdao', args, { maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
-				if (err) {
-					reject(err);
-					return;
+			execFile(
+				'cdrdao',
+				args,
+				{ maxBuffer: 4 * 1024 * 1024 },
+				(err: Error | null, stdout: string, stderr: string) => {
+					if (err) {
+						reject(err);
+						return;
+					}
+					resolve({ stdout, stderr });
 				}
-				resolve({ stdout, stderr });
-			});
+			);
 		});
 	}
 

@@ -10,7 +10,7 @@ import { findUnaccountedAudio, readAudioMetadata } from './walk';
 export type { ValidationFailure, ValidationSummary };
 
 export class Validator {
-	private readPath: string = '';
+	private readPath = '';
 
 	constructor(readPath: string) {
 		this.readPath = readPath;
@@ -141,8 +141,10 @@ export class Validator {
 		const results = await checkDecodes(absPaths, checkOptions);
 		const decodeWarnings: ValidationFailure[] = [];
 
-		for (const [index, result] of results.entries()) {
-			const [relativePath] = tuples[index];
+		for (const [index, tuple] of tuples.entries()) {
+			const result = results[index];
+			if (result === undefined) continue;
+			const [relativePath] = tuple;
 			if (result.ok) {
 				if (result.stderr !== '') {
 					// ffmpeg finished (exit 0) but dropped damaged frames along the

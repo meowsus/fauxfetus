@@ -2,16 +2,26 @@ import { ApeTag, type IAudioMetadata, type PathMetadataTuple } from '@fauxfetus/
 import slugify from 'slugify';
 import type { Album, Artist, Track } from './Types';
 
-export type MetadataDictionary = {
-	[artistName: string]: {
-		[albumName: string]: {
+export type MetadataDictionary = Record<
+	string,
+	Record<
+		string,
+		{
 			audioUrl: string;
 			metadata: IAudioMetadata;
-		}[];
-	};
-};
+		}[]
+	>
+>;
 
 export const createSlug = (str: string) => slugify(str, { lower: true, strict: true });
+
+/**
+ * APEv2 tag block accessor. `ValidMetadataSchema` requires APEv2 tags on
+ * every ingested file, so on post-validation metadata the `?? []` never
+ * fires — it only satisfies the Record type under
+ * `noUncheckedIndexedAccess`.
+ */
+export const apev2Tags = (metadata: IAudioMetadata) => metadata.native.APEv2 ?? [];
 
 /**
  * Look up an APEv2 tag value in a metadata block.
@@ -23,7 +33,7 @@ export const createSlug = (str: string) => slugify(str, { lower: true, strict: t
  * regressed or was bypassed), not a user-facing validation error.
  */
 export const findAPEv2TagValue = (metadata: IAudioMetadata, tagId: ApeTag): string => {
-	const tag = metadata.native.APEv2.find((tag) => tag.id === tagId);
+	const tag = apev2Tags(metadata).find((tag) => tag.id === (tagId as string));
 
 	if (!tag) throw new Error(`Invariant violated: ${tagId} tag missing after validation`);
 	if (typeof tag.value !== 'string') {
@@ -41,15 +51,11 @@ export function buildMetadataDictionary(tuples: PathMetadataTuple[]): MetadataDi
 	for (const [audioUrl, metadata] of tuples) {
 		const artistName = findAPEv2TagValue(metadata, ApeTag.Artist);
 
-		if (!dictionary[artistName]) {
-			dictionary[artistName] = {};
-		}
+		dictionary[artistName] ??= {};
 
 		const albumName = findAPEv2TagValue(metadata, ApeTag.Album);
 
-		if (!dictionary[artistName][albumName]) {
-			dictionary[artistName][albumName] = [];
-		}
+		dictionary[artistName][albumName] ??= [];
 
 		dictionary[artistName][albumName].push({
 			audioUrl,
@@ -61,20 +67,18 @@ export function buildMetadataDictionary(tuples: PathMetadataTuple[]): MetadataDi
 }
 
 // Safe to assume APEv2 tags are well-formed here — see buildMetadataDictionary.
-export async function backfillCompilations(
+export function backfillCompilations(
 	compilationsTuples: PathMetadataTuple[],
 	dictionary: MetadataDictionary
-): Promise<void> {
+): void {
 	//  First, we group our array of compilation tuples by the *globally unique* compilation
 	//  name, so that we can access the metadata per grouping individually
-	const tuplesByCompilationName: { [compilationName: string]: PathMetadataTuple[] } = {};
+	const tuplesByCompilationName: Record<string, PathMetadataTuple[]> = {};
 
 	for (const [path, metadata] of compilationsTuples) {
 		const compilationName = findAPEv2TagValue(metadata, ApeTag.Compilation);
 
-		if (!tuplesByCompilationName[compilationName]) {
-			tuplesByCompilationName[compilationName] = [];
-		}
+		tuplesByCompilationName[compilationName] ??= [];
 
 		tuplesByCompilationName[compilationName].push([path, metadata]);
 	}
@@ -97,15 +101,11 @@ export async function backfillCompilations(
 			// The purpose of this is to be able to completely duplicate the album's track
 			// listing across any number of artists present in the grouping.
 			for (const artistName of artistNames) {
-				if (!dictionary[artistName]) {
-					dictionary[artistName] = {};
-				}
+				dictionary[artistName] ??= {};
 
 				const albumName = findAPEv2TagValue(metadata, ApeTag.Album);
 
-				if (!dictionary[artistName][albumName]) {
-					dictionary[artistName][albumName] = [];
-				}
+				dictionary[artistName][albumName] ??= [];
 
 				dictionary[artistName][albumName].push({
 					audioUrl,
@@ -134,7 +134,7 @@ export function buildCatalog(dictionary: MetadataDictionary): Artist[] {
 			const albumSlug = createSlug(albumName);
 
 			const isCompilation = trackData.some((track) =>
-				track.metadata?.native.APEv2.some((tag) => tag.id === ApeTag.Compilation)
+				apev2Tags(track.metadata).some((tag) => tag.id === (ApeTag.Compilation as string))
 			);
 
 			const album: Album = {
@@ -225,12 +225,14 @@ export function buildCatalogJson(catalog: Artist[]): Artist[] {
 export function metadataToTrack(
 	audioUrl: string,
 	metadata: IAudioMetadata,
-	omitMetadata: boolean = false
+	omitMetadata = false
 ): Track {
 	const trackName = findAPEv2TagValue(metadata, ApeTag.Title);
 	const artistName = findAPEv2TagValue(metadata, ApeTag.Artist);
 	const albumName = findAPEv2TagValue(metadata, ApeTag.Album);
-	const isCompilation = !!metadata.native.APEv2.find((tag) => tag.id === ApeTag.Compilation)?.value;
+	const isCompilation = !!apev2Tags(metadata).find(
+		(tag) => tag.id === (ApeTag.Compilation as string)
+	)?.value;
 
 	const track: Track = {
 		slug: createSlug(trackName),

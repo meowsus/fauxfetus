@@ -16,7 +16,7 @@ export const readRecommendations = async (): Promise<Recommendations> => {
 	if (Object.keys(recommendationsMemo).length > 0) return recommendationsMemo;
 
 	const path = join(process.cwd(), 'static', 'data', 'recommendations.json');
-	const recommendations = await fs.readJson(path);
+	const recommendations = (await fs.readJson(path)) as Recommendations;
 
 	recommendationsMemo = recommendations;
 

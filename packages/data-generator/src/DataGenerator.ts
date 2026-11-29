@@ -2,6 +2,7 @@ import { ApeTag, Validator, type PathMetadataTuple } from '@fauxfetus/data-valid
 import fs from 'fs-extra';
 import path from 'path';
 import {
+	apev2Tags,
 	backfillCompilations,
 	buildCatalog,
 	buildCatalogJson,
@@ -19,8 +20,8 @@ import type { Artist } from './Types';
 export type { PathMetadataTuple };
 
 export class DataGenerator {
-	private readPath: string = '';
-	private writePath: string = '';
+	private readPath = '';
+	private writePath = '';
 
 	private mp3Metadata: PathMetadataTuple[] = [];
 	private compilationsMp3Metadata: PathMetadataTuple[] = [];
@@ -58,7 +59,9 @@ export class DataGenerator {
 		// Partition the validated tuples. Safe to read APEv2 directly here
 		// because the validator already verified the structure.
 		for (const [relativePath, metadata] of tuples) {
-			const isCompilation = metadata.native.APEv2.some((item) => item.id === ApeTag.Compilation);
+			const isCompilation = apev2Tags(metadata).some(
+				(item) => item.id === (ApeTag.Compilation as string)
+			);
 			(isCompilation ? generator.compilationsMp3Metadata : generator.mp3Metadata).push([
 				relativePath,
 				metadata
@@ -95,7 +98,7 @@ export class DataGenerator {
 		await fs.writeJson(path.join(this.writePath, MANIFEST_FILENAME), files);
 	}
 
-	private async sortMp3MetadataByPath(): Promise<void> {
+	private sortMp3MetadataByPath(): void {
 		this.mp3Metadata.sort((a, b) => {
 			return a[0].localeCompare(b[0]);
 		});
@@ -164,9 +167,9 @@ export class DataGenerator {
 	async run(): Promise<void> {
 		await this.ensurePathsExist();
 		await this.emptyWritePath();
-		await this.sortMp3MetadataByPath();
+		this.sortMp3MetadataByPath();
 		this.metadataDictionary = buildMetadataDictionary(this.mp3Metadata);
-		await backfillCompilations(this.compilationsMp3Metadata, this.metadataDictionary);
+		backfillCompilations(this.compilationsMp3Metadata, this.metadataDictionary);
 		this.catalog = buildCatalog(this.metadataDictionary);
 		sortCatalog(this.catalog);
 		await this.writeCatalogJson();

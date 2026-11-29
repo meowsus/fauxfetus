@@ -153,7 +153,7 @@ export class ExistingAlbumMatcher {
 	/** Read and parse a JSON file, returning `null` if it's missing or invalid. */
 	private async readJson<T>(filePath: string): Promise<T | null> {
 		try {
-			return await fs.readJson(filePath);
+			return (await fs.readJson(filePath)) as T;
 		} catch {
 			return null;
 		}

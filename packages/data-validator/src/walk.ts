@@ -113,7 +113,7 @@ export async function listAudioInventory(readPath: string): Promise<AudioInvento
 	const unaccountedAudio: string[] = [];
 
 	for await (const file of klaw(readPath)) {
-		if (!file.stats?.isFile()) continue;
+		if (!file.stats.isFile()) continue;
 
 		const relativePath = path.relative(readPath, file.path);
 
@@ -156,7 +156,7 @@ export async function findUnaccountedAudio(
 	const unaccounted: string[] = [];
 
 	for await (const file of klaw(readPath)) {
-		if (!file.stats?.isFile()) continue;
+		if (!file.stats.isFile()) continue;
 
 		const relativePath = path.relative(readPath, file.path);
 

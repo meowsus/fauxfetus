@@ -8,7 +8,11 @@ export const RADIO_PLAYLIST_SIZE = 49;
 export function shuffle<T>(arr: T[]): T[] {
 	for (let i = arr.length - 1; i > 0; i--) {
 		const j = Math.floor(Math.random() * (i + 1));
-		[arr[i], arr[j]] = [arr[j], arr[i]];
+		const pickI = arr[i];
+		const pickJ = arr[j];
+		if (pickI === undefined || pickJ === undefined) continue;
+		arr[i] = pickJ;
+		arr[j] = pickI;
 	}
 	return arr;
 }
@@ -45,7 +49,12 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 		trackCountByArtist.set(track.artistSlug, (trackCountByArtist.get(track.artistSlug) ?? 0) + 1);
 	}
 
-	const weights = tracks.map((t) => 1 / Math.pow(trackCountByArtist.get(t.artistSlug)!, 0.75));
+	const weightByIndex = tracks.map((track) => {
+		// Every track's artist was counted in the loop above, so the `?? 1`
+		// can never fire — it only satisfies `noUncheckedIndexedAccess`.
+		const count = trackCountByArtist.get(track.artistSlug) ?? 1;
+		return { track, weight: 1 / Math.pow(count, 0.75) };
+	});
 
 	const PER_ARTIST_CAP = 5;
 	const slotsByArtist = new Map<string, number>();
@@ -54,23 +63,23 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 
 	for (let i = 0; i < maxTracks; i++) {
 		let availableWeight = 0;
-		for (let j = 0; j < tracks.length; j++) {
-			if (usedAudioUrls.has(tracks[j].audioUrl)) continue;
-			const artist = tracks[j].artistSlug;
+		for (const { track, weight } of weightByIndex) {
+			if (usedAudioUrls.has(track.audioUrl)) continue;
+			const artist = track.artistSlug;
 			if ((slotsByArtist.get(artist) ?? 0) >= PER_ARTIST_CAP) continue;
-			availableWeight += weights[j];
+			availableWeight += weight;
 		}
 		if (availableWeight === 0) break;
 
 		let r = Math.random() * availableWeight;
-		for (let j = 0; j < tracks.length; j++) {
-			if (usedAudioUrls.has(tracks[j].audioUrl)) continue;
-			const artist = tracks[j].artistSlug;
+		for (const { track, weight } of weightByIndex) {
+			if (usedAudioUrls.has(track.audioUrl)) continue;
+			const artist = track.artistSlug;
 			if ((slotsByArtist.get(artist) ?? 0) >= PER_ARTIST_CAP) continue;
-			r -= weights[j];
+			r -= weight;
 			if (r <= 0) {
-				playlist.push(tracks[j]);
-				usedAudioUrls.add(tracks[j].audioUrl);
+				playlist.push(track);
+				usedAudioUrls.add(track.audioUrl);
 				slotsByArtist.set(artist, (slotsByArtist.get(artist) ?? 0) + 1);
 				break;
 			}
@@ -110,7 +119,7 @@ export async function startRadio(
 		try {
 			const response = await fetch('/data/tracks.json');
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			const tracks: Track[] = await response.json();
+			const tracks = (await response.json()) as Track[];
 			playerStore.update((state) => ({ ...state, allTracks: tracks }));
 		} catch (err) {
 			console.error('Radio failed to start:', err);

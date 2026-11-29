@@ -8,7 +8,7 @@ export interface NewsMusicEntry {
 export interface PostMusicGroup {
 	artistSlug: string;
 	artistName: string;
-	albums: Array<{ slug: string; name: string; trackCount: number }>;
+	albums: { slug: string; name: string; trackCount: number }[];
 }
 
 /** One release row inside a homepage "Recently added" group. */

@@ -19,7 +19,7 @@
 
 <nav aria-label="Breadcrumb">
 	<ul>
-		{#each items as item, index (item.name + index)}
+		{#each items as item, index (`${item.name}${index}`)}
 			<li>
 				{#if item.href && index < items.length - 1}
 					<a href={resolve(item.href)}>{item.name}</a>
