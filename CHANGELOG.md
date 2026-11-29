@@ -1,3 +1,9 @@
+# v3.1.7 - November 29, 2026
+
+- Totally overhaul linter for maximum reviewability
+- Drop ripper, mockups, planning
+- Critically analyze and reduce size of AGENTS.md
+
 # v3.1.6 - November 29, 2026
 
 - Detangle the command pipeline
