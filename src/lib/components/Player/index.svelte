@@ -16,6 +16,7 @@
 	} from '#lib/helpers/player-diagnostics.js';
 	import type { Track } from '@fauxfetus/data-generator';
 	import { resolve } from '$app/paths';
+	import { trackPath } from '#lib/helpers/paths.js';
 	import type { Gapless5 } from '@regosen/gapless-5';
 
 	const playerStore = getPlayerContext();
@@ -654,13 +655,7 @@
 			</div>
 			<div class="bar">
 				<p class="track">
-					<a
-						href={resolve(
-							`artists/${currentTrack.artistSlug}/${currentTrack.albumSlug}/${currentTrack.slug}`
-						)}
-					>
-						{currentTrack.name}
-					</a>
+					<a href={resolve(trackPath(currentTrack))}>{currentTrack.name}</a>
 					<span> — {currentTrack.artistName} · {currentTrack.albumName}</span>
 				</p>
 

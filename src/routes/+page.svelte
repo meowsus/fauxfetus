@@ -67,15 +67,21 @@
 						</a>
 					</p>
 					<ul class="items">
-						{#each group.items as item (item.artistSlug + (item.albumSlug ?? ''))}
+						{#each group.items as item (item.artistSlug + (item.releaseSlug ?? ''))}
 							<li>
 								<a href={resolve(`artists/${item.artistSlug}`)}>{item.artistName}</a>
-								{#if item.albumSlug}
+								{#if item.releaseSlug}
 									<span class="albs">
 										—
-										<a href={resolve(`artists/${item.artistSlug}/${item.albumSlug}`)}>
-											{item.albumName}
-										</a>
+										{#if item.kind}
+											<a href={resolve(`compilations/${item.releaseSlug}`)}>
+												{item.releaseName}
+											</a>
+										{:else}
+											<a href={resolve(`artists/${item.artistSlug}/${item.releaseSlug}`)}>
+												{item.releaseName}
+											</a>
+										{/if}
 										{#if item.trackCount !== undefined}
 											<span class="track-count">
 												· {item.trackCount}

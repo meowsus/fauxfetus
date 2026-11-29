@@ -22,6 +22,7 @@
 	<nav aria-label="Main">
 		<ul>
 			<li><a href={resolve('artists/')}>Artists ({page.data['artistCount']})</a></li>
+			<li><a href={resolve('compilations/')}>Compilations ({page.data['compilationCount']})</a></li>
 			<li><a href={resolve('news/')}>News</a></li>
 			<li><button onclick={handleRadioStart} type="button">Radio</button></li>
 		</ul>

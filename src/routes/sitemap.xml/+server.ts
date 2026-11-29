@@ -1,6 +1,6 @@
 import { readNewsSummary } from '#lib/helpers/news.js';
 import { BASE_URL } from '#lib/helpers/seo.js';
-import type { Artist } from '@fauxfetus/data-generator';
+import type { Catalog } from '@fauxfetus/data-generator';
 import fs from 'fs-extra';
 import { join } from 'path';
 
@@ -15,7 +15,7 @@ export async function GET() {
 	const baseUrl = BASE_URL;
 
 	const dataPath = join(process.cwd(), 'static', 'data', 'catalog.json');
-	const artists = (await fs.readJson(dataPath)) as Artist[];
+	const catalog = (await fs.readJson(dataPath)) as Catalog;
 
 	const today = new Date().toISOString().slice(0, 10);
 
@@ -24,8 +24,9 @@ export async function GET() {
 	// Homepage
 	urls.push(urlEntry(`${baseUrl}/`, today, 'daily', '1.0'));
 
-	// Artists listing
+	// Artists + compilations listings
 	urls.push(urlEntry(`${baseUrl}/artists/`, today, 'daily', '0.9'));
+	urls.push(urlEntry(`${baseUrl}/compilations/`, today, 'daily', '0.9'));
 
 	// News index + posts (post lastmod = publish date)
 	urls.push(urlEntry(`${baseUrl}/news/`, today, 'weekly', '0.7'));
@@ -34,7 +35,7 @@ export async function GET() {
 	}
 
 	// Artist, album, and track pages
-	for (const artist of artists) {
+	for (const artist of catalog.artists) {
 		urls.push(urlEntry(`${baseUrl}/artists/${artist.slug}/`, today, 'weekly', '0.8'));
 
 		for (const album of artist.albums) {
@@ -52,6 +53,18 @@ export async function GET() {
 					)
 				);
 			}
+		}
+	}
+
+	// First-class compilation/split releases: release page + track pages
+	// (every performer placement routes here; the release is listed once)
+	for (const release of catalog.compilations) {
+		urls.push(urlEntry(`${baseUrl}/compilations/${release.slug}/`, today, 'weekly', '0.7'));
+
+		for (const track of release.tracks) {
+			urls.push(
+				urlEntry(`${baseUrl}/compilations/${release.slug}/${track.slug}/`, today, 'weekly', '0.6')
+			);
 		}
 	}
 

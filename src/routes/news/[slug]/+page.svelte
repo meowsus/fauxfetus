@@ -83,13 +83,23 @@
 					{#if group.albums.length > 0}
 						<span class="albs">
 							{#each group.albums as album (album.slug)}
-								<a href={resolve(`artists/${group.artistSlug}/${album.slug}`)}>
-									— {album.name}
-									<span class="track-count">
-										· {album.trackCount}
-										{album.trackCount === 1 ? 'track' : 'tracks'}
-									</span>
-								</a>
+								{#if album.kind}
+									<a href={resolve(`compilations/${album.slug}`)}>
+										— {album.name}
+										<span class="track-count">
+											· {album.trackCount}
+											{album.trackCount === 1 ? 'track' : 'tracks'}
+										</span>
+									</a>
+								{:else}
+									<a href={resolve(`artists/${group.artistSlug}/${album.slug}`)}>
+										— {album.name}
+										<span class="track-count">
+											· {album.trackCount}
+											{album.trackCount === 1 ? 'track' : 'tracks'}
+										</span>
+									</a>
+								{/if}
 							{/each}
 						</span>
 					{/if}

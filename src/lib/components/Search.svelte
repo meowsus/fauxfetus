@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { browser } from '$app/env';
-	import type { SearchIndexEntry, SearchIndexFile } from '@fauxfetus/data-generator';
+	import type {
+		SearchIndexArtist,
+		SearchIndexCompilation,
+		SearchIndexEntry,
+		SearchIndexFile
+	} from '@fauxfetus/data-generator';
 
 	const MAX_RESULTS = 12;
 	const MIN_QUERY_LENGTH = 2;
@@ -63,35 +68,70 @@
 	 * index wrote them. Until a freshly-deployed service worker finishes
 	 * installing, its version-keyed precache can still serve the previous
 	 * generation's flat array — so flat payloads are accepted as-is. */
+	/** Flatten one artist node: the artist, their own albums, and each
+	 * placement's tracks (unlisted performers inherit the host artist). */
+	function inflateArtist(entries: SearchIndexEntry[], node: SearchIndexArtist): void {
+		entries.push({ name: node.name, slug: node.slug, type: 'artist' });
+		for (const album of node.albums) {
+			entries.push({
+				artistName: node.name,
+				artistSlug: node.slug,
+				name: album.name,
+				slug: album.slug,
+				type: 'album'
+			});
+			for (const track of album.tracks) {
+				entries.push({
+					albumSlug: album.slug,
+					artistName: track.artistName ?? node.name,
+					artistSlug: track.artistSlug ?? node.slug,
+					name: track.name,
+					slug: track.slug,
+					type: 'track'
+				});
+			}
+		}
+	}
+
+	/** Flatten one first-class comp/split node: the release itself plus
+	 * every performer track (comp tracks always carry their true performer
+	 * — the release is not an artist). */
+	function inflateCompilation(entries: SearchIndexEntry[], node: SearchIndexCompilation): void {
+		entries.push({ kind: node.kind, name: node.name, slug: node.slug, type: 'compilation' });
+		for (const track of node.tracks) {
+			entries.push({
+				albumSlug: node.slug,
+				artistName: track.artistName ?? '',
+				artistSlug: track.artistSlug ?? '',
+				compilation: track.compilation ?? true,
+				name: track.name,
+				slug: track.slug,
+				type: 'track'
+			});
+		}
+	}
+
 	function readSearchIndex(payload: unknown): SearchIndexEntry[] {
 		if (!Array.isArray(payload)) throw new Error('Unexpected search index shape');
 		const [first] = payload as unknown[];
-		if (first == null || typeof first !== 'object' || !('albums' in first)) {
+		if (first == null || typeof first !== 'object') {
+			throw new Error('Unexpected search index shape');
+		}
+		/* Nested artist nodes carry `albums`; nested compilation nodes carry
+		 * `tracks` + type `'compilation'`. Anything else (the previous
+		 * generation's flat array served until the service worker's new
+		 * precache installs) is accepted as already-flat entries. */
+		const probe = first as { albums?: unknown; tracks?: unknown; type?: unknown };
+		const nestedArtist = 'albums' in probe;
+		const nestedCompilation = probe.type === 'compilation' && 'tracks' in probe;
+		if (!nestedArtist && !nestedCompilation) {
 			return payload as SearchIndexEntry[];
 		}
 
 		const entries: SearchIndexEntry[] = [];
-		for (const artist of payload as SearchIndexFile) {
-			entries.push({ name: artist.name, slug: artist.slug, type: 'artist' });
-			for (const album of artist.albums) {
-				entries.push({
-					artistName: artist.name,
-					artistSlug: artist.slug,
-					name: album.name,
-					slug: album.slug,
-					type: 'album'
-				});
-				for (const track of album.tracks) {
-					entries.push({
-						albumSlug: album.slug,
-						artistName: track.artistName ?? artist.name,
-						artistSlug: track.artistSlug ?? artist.slug,
-						name: track.name,
-						slug: track.slug,
-						type: 'track'
-					});
-				}
-			}
+		for (const node of payload as SearchIndexFile) {
+			if (node.type === 'artist') inflateArtist(entries, node);
+			else inflateCompilation(entries, node);
 		}
 		return entries;
 	}
@@ -377,16 +417,25 @@
 	 * matching SvelteKit's generated route unions — a plain `string` return
 	 * would be rejected by the strictly-typed resolve(). */
 	type EntryHref =
-		`artists/${string}` | `artists/${string}/${string}` | `artists/${string}/${string}/${string}`;
+		| `artists/${string}`
+		| `artists/${string}/${string}`
+		| `artists/${string}/${string}/${string}`
+		| `compilations/${string}`
+		| `compilations/${string}/${string}`;
 
 	function entryHref(entry: SearchIndexEntry): EntryHref {
 		if (entry.type === 'artist') return `artists/${entry.slug}`;
 		if (entry.type === 'album') return `artists/${entry.artistSlug}/${entry.slug}`;
+		if (entry.type === 'compilation') return `compilations/${entry.slug}`;
+		/* Tracks carrying the comp-placement flag live on a first-class
+		 * release and route under /compilations/ like every other placement
+		 * of that track. */
+		if (entry.compilation) return `compilations/${entry.albumSlug}/${entry.slug}`;
 		return `artists/${entry.artistSlug}/${entry.albumSlug}/${entry.slug}`;
 	}
 
 	function entryLabel(entry: SearchIndexEntry): string {
-		if (entry.type === 'artist') return entry.name;
+		if (entry.type === 'artist' || entry.type === 'compilation') return entry.name;
 		return entry.artistName ? `${entry.name} — ${entry.artistName}` : entry.name;
 	}
 </script>
