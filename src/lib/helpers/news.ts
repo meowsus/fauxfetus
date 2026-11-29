@@ -14,12 +14,16 @@
  *     body:        freeform markdown prose (the ramblings)
  *
  * Anything listed in `music` is "new that people should pay attention to":
- * a newly added artist, a new album, or a better-quality re-rip. The homepage
- * "Recently added" list and each post's "Added to the catalog" section render
- * from it. Every slug is resolved against static/data/catalog.json at build
- * time and the build fails loudly on drift, so frontmatter-driven links
- * cannot rot silently. Hand-typed /artists/... links inside post prose get
- * the same drift protection.
+ * a newly added artist, a new album, or a better-quality re-rip. Frontmatter
+ * `albums` slugs resolve to the artist's own albums first, then fall back
+ * to first-class comp/split releases of the same slug — those rows carry
+ * `kind` and render at /compilations/ (the release is shared; the
+ * mentioning artist still fronts the row). The homepage "Recently added"
+ * list and each post's "Added to the catalog" section render from it. Every
+ * slug is resolved against static/data/catalog.json at build time and the
+ * build fails loudly on drift, so frontmatter-driven links cannot rot
+ * silently. Hand-typed /artists/... and /compilations/... links inside post
+ * prose get the same drift protection.
  *
  * Split: types in news-types.ts, frontmatter/raw reading in news-parse.ts,
  * catalog drift resolution in news-drift.ts; this file is the public
@@ -118,7 +122,8 @@ export async function readNewsPost(slug: string): Promise<NewsPost | undefined> 
  */
 /**
  * One music group from a post: bare-artist entries become one "new artist"
- * item, album entries become one item per album, all deduped via `seen`.
+ * item, album entries become one release item per album (comp/split
+ * mentions included, via their resolved `kind`), all deduped via `seen`.
  */
 function collectMusicItems(group: PostMusicGroup, seen: Set<string>): NewsReleaseItem[] {
 	const items: NewsReleaseItem[] = [];
@@ -131,14 +136,19 @@ function collectMusicItems(group: PostMusicGroup, seen: Set<string>): NewsReleas
 		});
 	}
 	for (const album of group.albums) {
-		const key = `album:${group.artistSlug}/${album.slug}`;
+		// Own albums and comp/splits are different releases even at the same
+		// slug path... but slugs are unique across both worlds, so the kind
+		// segment is informational; it keeps the key self-describing.
+		const key = `release:${album.kind ?? 'album'}:${group.artistSlug}/${album.slug}`;
+
 		if (seen.has(key)) continue;
 		seen.add(key);
 		items.push({
-			albumName: album.name,
-			albumSlug: album.slug,
 			artistName: group.artistName,
 			artistSlug: group.artistSlug,
+			...(album.kind !== undefined && { kind: album.kind }),
+			releaseName: album.name,
+			releaseSlug: album.slug,
 			trackCount: album.trackCount
 		});
 	}

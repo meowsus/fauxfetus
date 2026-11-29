@@ -10,3 +10,7 @@
  */
 export const albumZipPath = (artistSlug: string, albumSlug: string): string =>
 	`dl/${artistSlug}/${albumSlug}/`;
+
+/** Same sidecar, comp/split form: one zip per first-class release (the
+ * dl/?c=<compSlug> route), performer-independent like the release page. */
+export const compilationZipPath = (compSlug: string): string => `dl/${compSlug}/`;

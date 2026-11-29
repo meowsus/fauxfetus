@@ -82,6 +82,7 @@ export function jsonLdMusicGroup(artist: {
 	name: string;
 	slug: string;
 	albums?: { name: string; slug: string }[];
+	appearsOn?: { name: string; slug: string; kind?: string }[];
 }) {
 	const ld: Record<string, unknown> = {
 		'@context': 'https://schema.org',
@@ -95,6 +96,14 @@ export function jsonLdMusicGroup(artist: {
 			'@type': 'MusicAlbum',
 			name: album.name,
 			url: canonicalUrl(`/artists/${artist.slug}/${album.slug}/`)
+		}));
+	}
+
+	if (artist.appearsOn && artist.appearsOn.length > 0) {
+		ld['inAlbum'] = artist.appearsOn.map((compilation) => ({
+			'@type': 'MusicAlbum',
+			name: compilation.name,
+			url: canonicalUrl(`/compilations/${compilation.slug}/`)
 		}));
 	}
 
@@ -166,7 +175,41 @@ export function jsonLdMusicAlbum(album: {
 	return ld;
 }
 
-/** MusicRecording schema for a track page. */
+/** MusicAlbum schema for a first-class comp/split release page: byArtist
+ * carries every performer, and the track URLs live under /compilations/. */
+export function jsonLdMusicCompilation(compilation: {
+	name: string;
+	slug: string;
+	artists: { slug: string; name: string }[];
+	tracks?: { slug: string; name: string }[];
+}) {
+	const ld: Record<string, unknown> = {
+		'@context': 'https://schema.org',
+		'@type': 'MusicAlbum',
+		byArtist: compilation.artists.map((artist) => ({
+			'@type': 'MusicGroup',
+			name: artist.name,
+			url: canonicalUrl(`/artists/${artist.slug}/`)
+		})),
+		name: compilation.name,
+		url: canonicalUrl(`/compilations/${compilation.slug}/`)
+	};
+
+	if (compilation.tracks && compilation.tracks.length > 0) {
+		ld['numTracks'] = compilation.tracks.length;
+		ld['track'] = compilation.tracks.map((track) => ({
+			'@type': 'MusicRecording',
+			name: track.name,
+			url: canonicalUrl(`/compilations/${compilation.slug}/${track.slug}/`)
+		}));
+	}
+
+	return ld;
+}
+
+/** MusicRecording schema for a track page. Placement-aware: a comp
+ * placement links inAlbum/track URL under /compilations/ (the release is
+ * artist-anonymous), own-album placements resolve in the artist tree. */
 export function jsonLdMusicRecording(track: {
 	name: string;
 	slug: string;
@@ -174,7 +217,15 @@ export function jsonLdMusicRecording(track: {
 	artistName: string;
 	albumSlug: string;
 	albumName: string;
+	isCompilation?: boolean;
 }) {
+	const albumUrl = track.isCompilation
+		? canonicalUrl(`/compilations/${track.albumSlug}/`)
+		: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/`);
+	const trackUrl = track.isCompilation
+		? canonicalUrl(`/compilations/${track.albumSlug}/${track.slug}/`)
+		: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/${track.slug}/`);
+
 	return {
 		'@context': 'https://schema.org',
 		'@type': 'MusicRecording',
@@ -186,10 +237,10 @@ export function jsonLdMusicRecording(track: {
 		inAlbum: {
 			'@type': 'MusicAlbum',
 			name: track.albumName,
-			url: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/`)
+			url: albumUrl
 		},
 		name: track.name,
-		url: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/${track.slug}/`)
+		url: trackUrl
 	};
 }
 
