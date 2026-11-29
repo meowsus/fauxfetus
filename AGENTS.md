@@ -243,7 +243,7 @@ Everything else on this page is agent-executable. The lanes where a human must b
 
 ## Build Verification
 
-- **`pnpm check`** is the primary verification after code changes: it catches TypeScript and Svelte type errors.
+- **`pnpm check`** is the primary verification after code changes: it catches TypeScript and Svelte type errors across every tsconfig project — `svelte-check` covers the root project (src + top-level configs), `check:tsc` covers the service worker, `scripts/`, and `packages/*`.
 - **`pnpm build`** is slow (30+ seconds) and only needed to verify SSR/prerendering issues (e.g., `window` references during SSR) or before deployment. Do not run it after every code change; `pnpm check` is sufficient for routine changes.
 - **`pnpm lint`** and **`pnpm format`** should still be run after changes.
 
@@ -261,7 +261,7 @@ Everything else on this page is agent-executable. The lanes where a human must b
 | `pnpm dev`           | Start dev server                                                | n/a                                 | No        |
 | `pnpm build`         | Production build to `./build/`                                  | SSR/prerender changes, pre-deploy   | Yes       |
 | `pnpm preview`       | Preview production build locally                                | n/a                                 | Yes       |
-| `pnpm check`         | Type-check with `svelte-check` + `tsc`                          | After every code change             | Yes       |
+| `pnpm check`         | Type-check with `svelte-check` + `tsc` (every tsconfig project) | After every code change             | Yes       |
 | `pnpm lint`          | Prettier check + ESLint                                         | After every code change             | Yes       |
 | `pnpm knip`          | Dead-code audit: unused files/exports/dependencies (gate)       | After every code change (preflight) | Yes       |
 | `pnpm format`        | Format all files with Prettier                                  | After every code change             | Yes       |
