@@ -1,5 +1,8 @@
 {
 	"$schema": "https://raw.githubusercontent.com/apmantza/pi-lens/master/docs/schema/pi-lens-config-v1.json",
+	"dispatch": {
+		"disabledRunners": ["biome-check-json", "oxlint"]
+	},
 	"rules": {
 		"find-import-file-without-extension": {
 			"ignorePaths": [

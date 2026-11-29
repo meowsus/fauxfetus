@@ -235,6 +235,14 @@ The Svelte side of the maximalist rollout (research: `~/Documents/Research/svelt
 - **Dead classes**: `no-unused-class-name` with an allowlist derived from `app.css` at config-load time (the rule can't see the global design layer; the derived regex means the allowlist can never drift from its source). Covers the template/CSS boundary `knip` can't see.
 - **The check lane hardens the same way**: `pnpm check` runs `svelte-check --fail-on-warnings` — the `--max-warnings 0` analog for the `svelte`/`css` diagnostic sources (warnings are half-passes there too).
 
+### pi-lens (advisory diagnostics)
+
+The pnpm gate commands are the contract; pi-lens is the per-edit advisory surface on top. The deliberate overlap is a preview, not duplicated effort:
+
+- **The mirror lanes can't drift from the gates**: pi-lens dispatches eslint config-first (same engine, same `eslint.config.js`, same bare rule ids — an edit-time preview of exactly what `pnpm lint` will enforce), and svelte-language-server's compiler warnings share the same source `svelte/valid-compile` gates. `svelte-ignore` comments are honored by both sides, so the suppression ratchet stays the single ledger; the separate `pi-lens-ignore` comments (two files, TS-side) are advisory-only and are never counted by the ratchet.
+- **Engines the repo doesn't use are denied in `.pi-lens.json`** (`dispatch.disabledRunners: biome-check-json, oxlint` — binaries deliberately absent; Svelte dispatch selects them as `kind: jsts`, but they can never produce findings there). Re-add only on adoption (watch-list: Oxlint Language-Plugins RFC, Biome Svelte support).
+- **Unique lens lanes stay**: opengrep (security, incl. `server/dl/`), typos, LSP types/navigation, and the custom tree-sitter/ast-grep domain rules have no counterpart in the lint stack — don't "de-conflict" them away.
+
 ### Dead code (lint stage 4, knip)
 
 `pnpm knip` (knip.ts, wired into preflight) gates unused files, exports, dependencies, npm-catalog entries, duplicate re-exports, and named-type re-exports on:
