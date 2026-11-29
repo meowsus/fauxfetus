@@ -15,8 +15,8 @@
 	let { data }: { data: PageData } = $props();
 
 	const breadcrumbItems = $derived([
-		{ name: 'Home', href: '/' as const },
-		{ name: 'News', href: '/news' as const },
+		{ href: '/' as const, name: 'Home' },
+		{ href: '/news' as const, name: 'News' },
 		{ name: data.post.title }
 	]);
 
@@ -25,18 +25,18 @@
 	const pageDescription = $derived(data.post.excerpt);
 	const ogTags = $derived(
 		ogMeta({
-			title: data.post.title,
 			description: data.post.excerpt,
-			url: pageUrl,
-			type: 'article'
+			title: data.post.title,
+			type: 'article',
+			url: pageUrl
 		})
 	);
 	const postLd = $derived(
 		jsonLdBlogPosting({
-			title: data.post.title,
-			slug: data.post.slug,
 			date: data.post.date,
-			excerpt: data.post.excerpt
+			excerpt: data.post.excerpt,
+			slug: data.post.slug,
+			title: data.post.title
 		})
 	);
 	const breadcrumbLd = $derived(jsonLdBreadcrumb(breadcrumbItems));

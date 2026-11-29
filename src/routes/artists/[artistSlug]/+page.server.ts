@@ -22,27 +22,27 @@ export const load: PageServerLoad = async ({ params }) => {
 	}
 
 	const artist = {
-		slug: fullArtist.slug,
-		name: fullArtist.name,
 		albums: fullArtist.albums.map((album) => ({
-			slug: album.slug,
-			name: album.name,
 			artistSlug: album.artistSlug,
 			isCompilation: album.isCompilation,
+			name: album.name,
+			slug: album.slug,
 			trackCount: album.tracks.length
-		}))
+		})),
+		name: fullArtist.name,
+		slug: fullArtist.slug
 	};
 
 	// Resolve recommended slugs to display names. Drop any that aren't in
 	// the catalog (defensive — recommendations.json could in theory name
 	// a stale slug after a rename).
 	const infoBySlug = new Map(
-		catalog.map((a) => [a.slug, { name: a.name, albumCount: a.albums.length }])
+		catalog.map((a) => [a.slug, { albumCount: a.albums.length, name: a.name }])
 	);
 	const recommendedArtists = (recommendations[artistSlug] ?? [])
 		.map((slug) => {
 			const info = infoBySlug.get(slug);
-			return info ? { slug, name: info.name, albumCount: info.albumCount } : null;
+			return info ? { albumCount: info.albumCount, name: info.name, slug } : null;
 		})
 		.filter((entry): entry is { slug: string; name: string; albumCount: number } => entry !== null);
 

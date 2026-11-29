@@ -14,12 +14,12 @@
 	import { writable } from 'svelte/store';
 
 	const playerStore = writable<PlayerState>({
+		allTracks: [],
+		currentTrackIndex: null,
 		isLoading: false,
 		isPlaying: false,
 		isRadio: false,
-		allTracks: [],
-		playlist: [],
-		currentTrackIndex: null
+		playlist: []
 	});
 
 	const playerActionsStore = writable(defaultPlayerActions);

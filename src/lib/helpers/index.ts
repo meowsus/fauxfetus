@@ -61,7 +61,8 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 	const usedAudioUrls = new Set<string>();
 	const playlist: T[] = [];
 
-	for (let i = 0; i < maxTracks; i++) {
+	/** Available weight left in `weightByIndex` after the used/cap filters. */
+	const availableWeightOf = (): number => {
 		let availableWeight = 0;
 		for (const { track, weight } of weightByIndex) {
 			if (usedAudioUrls.has(track.audioUrl)) continue;
@@ -69,9 +70,12 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 			if ((slotsByArtist.get(artist) ?? 0) >= PER_ARTIST_CAP) continue;
 			availableWeight += weight;
 		}
-		if (availableWeight === 0) break;
+		return availableWeight;
+	};
 
-		let r = Math.random() * availableWeight;
+	/** Draw one weighted-random track and record it in the slot/used state. */
+	const drawOne = (): boolean => {
+		let r = Math.random() * availableWeightOf();
 		for (const { track, weight } of weightByIndex) {
 			if (usedAudioUrls.has(track.audioUrl)) continue;
 			const artist = track.artistSlug;
@@ -81,9 +85,15 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 				playlist.push(track);
 				usedAudioUrls.add(track.audioUrl);
 				slotsByArtist.set(artist, (slotsByArtist.get(artist) ?? 0) + 1);
-				break;
+				return true;
 			}
 		}
+		return false;
+	};
+
+	for (let i = 0; i < maxTracks; i++) {
+		if (availableWeightOf() === 0) break;
+		if (!drawOne()) break;
 	}
 
 	return playlist;
@@ -109,7 +119,7 @@ export async function startRadio(
 	playerStore: Writable<PlayerState>,
 	actions: PlayerActions
 ): Promise<void> {
-	const { isRadio, isLoading, isPlaying, allTracks } = get(playerStore);
+	const { allTracks, isLoading, isPlaying, isRadio } = get(playerStore);
 	// active playback (or an in-flight cold-cache fetch) is protected; a
 	// paused/idle radio session re-samples so a dead session is escapable
 	if ((isRadio && isPlaying) || isLoading) return;

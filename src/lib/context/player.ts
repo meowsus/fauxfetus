@@ -33,13 +33,13 @@ export interface PlayerActions {
 
 /** No-op defaults so components can safely call actions before Gapless5 initializes. */
 export const defaultPlayerActions: PlayerActions = {
+	jumpTo: () => undefined,
 	loadPlaylist: () => undefined,
-	play: () => undefined,
-	pause: () => undefined,
-	togglePlay: () => undefined,
-	prev: () => undefined,
 	next: () => undefined,
-	jumpTo: () => undefined
+	pause: () => undefined,
+	play: () => undefined,
+	prev: () => undefined,
+	togglePlay: () => undefined
 };
 
 export const [getPlayerContext, setPlayerContext] = createContext<Writable<PlayerState>>();

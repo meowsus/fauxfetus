@@ -19,12 +19,12 @@
 	const pageTitle = 'News';
 	const pageDescription = 'Every update to Faux Fetus: releases, fixes, and assorted ramblings.';
 	const ogTags = ogMeta({
-		title: pageTitle,
 		description: pageDescription,
+		title: pageTitle,
 		url: pageUrl
 	});
 	const collectionLd = jsonLdCollectionPage(pageUrl, 'News');
-	const breadcrumbLd = jsonLdBreadcrumb([{ name: 'Home', href: '/' as const }, { name: 'News' }]);
+	const breadcrumbLd = jsonLdBreadcrumb([{ href: '/' as const, name: 'Home' }, { name: 'News' }]);
 
 	// Posts arrive newest-first from the load; insertion order preserves it
 	// per year bucket.
@@ -52,7 +52,7 @@
 <JsonLd html={jsonLdScript(collectionLd)} />
 <JsonLd html={jsonLdScript(breadcrumbLd)} />
 
-<Breadcrumb items={[{ name: 'Home', href: '/' as const }, { name: 'News' }]} />
+<Breadcrumb items={[{ href: '/' as const, name: 'Home' }, { name: 'News' }]} />
 
 <div class="mast">
 	<h1>news</h1>

@@ -26,11 +26,11 @@ export function canonicalUrl(path: string): string {
  * Use in <svelte:head> with meta tags.
  */
 export function ogMeta({
-	title,
 	description,
-	url,
+	image,
+	title,
 	type = 'website',
-	image
+	url
 }: {
 	title: string;
 	description: string;
@@ -40,16 +40,16 @@ export function ogMeta({
 }): Record<string, string> {
 	const ogImage = image ?? DEFAULT_OG_IMAGE;
 	return {
-		'og:url': url,
-		'og:type': type,
-		'og:title': title,
 		'og:description': description,
-		'og:site_name': SITE_NAME,
 		'og:image': ogImage,
+		'og:site_name': SITE_NAME,
+		'og:title': title,
+		'og:type': type,
+		'og:url': url,
 		'twitter:card': 'summary_large_image',
-		'twitter:title': title,
 		'twitter:description': description,
-		'twitter:image': ogImage
+		'twitter:image': ogImage,
+		'twitter:title': title
 	};
 }
 
@@ -115,22 +115,22 @@ export function jsonLdRelatedArtists(
 	return {
 		'@context': 'https://schema.org',
 		'@type': 'ItemList',
-		name: `Artists related to ${sourceArtist.name}`,
 		about: {
 			'@type': 'MusicGroup',
 			name: sourceArtist.name,
 			url: canonicalUrl(`/artists/${sourceArtist.slug}/`)
 		},
-		numberOfItems: relatedArtists.length,
 		itemListElement: relatedArtists.map((artist, index) => ({
 			'@type': 'ListItem',
-			position: index + 1,
 			item: {
 				'@type': 'MusicGroup',
 				name: artist.name,
 				url: canonicalUrl(`/artists/${artist.slug}/`)
-			}
-		}))
+			},
+			position: index + 1
+		})),
+		name: `Artists related to ${sourceArtist.name}`,
+		numberOfItems: relatedArtists.length
 	};
 }
 
@@ -145,13 +145,13 @@ export function jsonLdMusicAlbum(album: {
 	const ld: Record<string, unknown> = {
 		'@context': 'https://schema.org',
 		'@type': 'MusicAlbum',
-		name: album.name,
-		url: canonicalUrl(`/artists/${album.artistSlug}/${album.slug}/`),
 		byArtist: {
 			'@type': 'MusicGroup',
 			name: album.artistName,
 			url: canonicalUrl(`/artists/${album.artistSlug}/`)
-		}
+		},
+		name: album.name,
+		url: canonicalUrl(`/artists/${album.artistSlug}/${album.slug}/`)
 	};
 
 	if (album.tracks && album.tracks.length > 0) {
@@ -178,8 +178,6 @@ export function jsonLdMusicRecording(track: {
 	return {
 		'@context': 'https://schema.org',
 		'@type': 'MusicRecording',
-		name: track.name,
-		url: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/${track.slug}/`),
 		byArtist: {
 			'@type': 'MusicGroup',
 			name: track.artistName,
@@ -189,7 +187,9 @@ export function jsonLdMusicRecording(track: {
 			'@type': 'MusicAlbum',
 			name: track.albumName,
 			url: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/`)
-		}
+		},
+		name: track.name,
+		url: canonicalUrl(`/artists/${track.artistSlug}/${track.albumSlug}/${track.slug}/`)
 	};
 }
 
@@ -204,21 +204,21 @@ export function jsonLdBlogPosting(post: {
 	return {
 		'@context': 'https://schema.org',
 		'@type': 'BlogPosting',
-		headline: post.title,
-		description: post.excerpt,
-		datePublished: post.date,
-		url,
-		mainEntityOfPage: url,
 		author: {
 			'@type': 'Organization',
 			name: SITE_NAME,
 			url: BASE_URL
 		},
+		datePublished: post.date,
+		description: post.excerpt,
+		headline: post.title,
+		mainEntityOfPage: url,
 		publisher: {
 			'@type': 'Organization',
 			name: SITE_NAME,
 			url: BASE_URL
-		}
+		},
+		url
 	};
 }
 
@@ -232,15 +232,15 @@ export function jsonLdBreadcrumb(items: { name: string; href?: string }[]) {
 			if (item.href) {
 				return {
 					'@type': 'ListItem',
-					position,
+					item: canonicalUrl(item.href),
 					name: item.name,
-					item: canonicalUrl(item.href)
+					position
 				};
 			}
 			return {
 				'@type': 'ListItem',
-				position,
-				name: item.name
+				name: item.name,
+				position
 			};
 		})
 	};

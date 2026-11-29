@@ -72,23 +72,23 @@
 
 		const entries: SearchIndexEntry[] = [];
 		for (const artist of payload as SearchIndexFile) {
-			entries.push({ type: 'artist', name: artist.name, slug: artist.slug });
+			entries.push({ name: artist.name, slug: artist.slug, type: 'artist' });
 			for (const album of artist.albums) {
 				entries.push({
-					type: 'album',
+					artistName: artist.name,
+					artistSlug: artist.slug,
 					name: album.name,
 					slug: album.slug,
-					artistSlug: artist.slug,
-					artistName: artist.name
+					type: 'album'
 				});
 				for (const track of album.tracks) {
 					entries.push({
-						type: 'track',
+						albumSlug: album.slug,
+						artistName: track.artistName ?? artist.name,
+						artistSlug: track.artistSlug ?? artist.slug,
 						name: track.name,
 						slug: track.slug,
-						artistSlug: track.artistSlug ?? artist.slug,
-						artistName: track.artistName ?? artist.name,
-						albumSlug: album.slug
+						type: 'track'
 					});
 				}
 			}
@@ -128,6 +128,35 @@
 		return length <= 3 ? 0 : length <= 5 ? 1 : length <= 8 ? 2 : 3;
 	}
 
+	/* Typo tier of matchToken: bounded edit distance between the token and
+	 * any word of the name, matched against the full word and against the
+	 * word's leading characters (partial-spelling slop), with repeated-letter
+	 * runs collapsed on both sides ("babby" still reaches "babies"). Each
+	 * string pair uses a budget scaled to its own token length — squeezing
+	 * "zzzz" down to "z" must not inherit the un-squeezed budget. Tokens
+	 * ≤ 3 characters never fuzz. Subsequence/abbreviation matching stays
+	 * out on purpose — that's where false positives flood. */
+	function matchTypoTier(token: string, words: readonly string[]): boolean {
+		const plainBudget = typoBudget(token.length);
+		if (plainBudget === 0) return false;
+		const tight = squeeze(token);
+		const tightBudget = typoBudget(tight.length);
+		const useSqueezed = tight !== token && tightBudget > 0;
+		for (const word of words) {
+			const loose = squeeze(word);
+			if (
+				editDistanceBounded(token, word, plainBudget) <= plainBudget ||
+				editDistanceBounded(token, word.slice(0, token.length), plainBudget) <= plainBudget ||
+				(useSqueezed &&
+					(editDistanceBounded(tight, loose, tightBudget) <= tightBudget ||
+						editDistanceBounded(tight, loose.slice(0, tight.length), tightBudget) <= tightBudget))
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/* Score one token against one entry. Checks run strongest first, and a
 	 * word hit beats the whole-name fallback it generalizes: "beaut" scores
 	 * as a prefix of "Beautiful", not an infix of the full name. */
@@ -144,32 +173,35 @@
 		 * query the old single-phrase match found, this rule also finds. */
 		if (name.includes(token)) return MatchInfix;
 
-		/* Typo tier: bounded edit distance between the token and any word of
-		 * the name, matched against the full word and against the word's
-		 * leading characters (partial-spelling slop), with repeated-letter
-		 * runs collapsed on both sides ("babby" still reaches "babies"). Each
-		 * string pair uses a budget scaled to its own token length — squeezing
-		 * "zzzz" down to "z" must not inherit the un-squeezed budget. Tokens
-		 * ≤ 3 characters never fuzz. Subsequence/abbreviation matching stays
-		 * out on purpose — that's where false positives flood. */
-		const plainBudget = typoBudget(token.length);
-		if (plainBudget === 0) return null;
-		const tight = squeeze(token);
-		const tightBudget = typoBudget(tight.length);
-		const useSqueezed = tight !== token && tightBudget > 0;
-		for (const word of words) {
-			const loose = squeeze(word);
-			if (
-				editDistanceBounded(token, word, plainBudget) <= plainBudget ||
-				editDistanceBounded(token, word.slice(0, token.length), plainBudget) <= plainBudget ||
-				(useSqueezed &&
-					(editDistanceBounded(tight, loose, tightBudget) <= tightBudget ||
-						editDistanceBounded(tight, loose.slice(0, tight.length), tightBudget) <= tightBudget))
-			) {
-				return MatchTypo;
-			}
+		return matchTypoTier(token, words) ? MatchTypo : null;
+	}
+
+	/** One DP row of the Levenshtein table: builds the row for the next
+	 * token character and reports its minimum so the caller can early-exit
+	 * when every remaining path is over budget. DP bounds guarantee all
+	 * reads are in range; the `?? 0` only satisfies
+	 * `noUncheckedIndexedAccess`. */
+	function editDistanceRow(
+		tokenChar: string,
+		word: string,
+		previous: number[]
+	): {
+		row: number[];
+		rowMin: number;
+	} {
+		const row = [(previous[0] ?? 0) + 1];
+		let rowMin = (previous[0] ?? 0) + 1;
+		for (let j = 1; j <= word.length; j += 1) {
+			const cost = tokenChar === word[j - 1] ? 0 : 1;
+			const distance = Math.min(
+				(previous[j] ?? 0) + 1,
+				(row[j - 1] ?? 0) + 1,
+				(previous[j - 1] ?? 0) + cost
+			);
+			row.push(distance);
+			if (distance < rowMin) rowMin = distance;
 		}
-		return null;
+		return { row, rowMin };
 	}
 
 	/** Two-row Levenshtein with a length-diff prune and row-minimum early
@@ -185,22 +217,9 @@
 		for (let j = 0; j <= width; j += 1) previous[j] = j;
 
 		for (let i = 1; i <= token.length; i += 1) {
-			const current = [i];
-			let rowMin = i;
-			for (let j = 1; j <= width; j += 1) {
-				const cost = token[i - 1] === word[j - 1] ? 0 : 1;
-				// DP bounds guarantee all three reads are in range; the `?? 0`
-				// only satisfies `noUncheckedIndexedAccess`.
-				const distance = Math.min(
-					(previous[j] ?? 0) + 1,
-					(current[j - 1] ?? 0) + 1,
-					(previous[j - 1] ?? 0) + cost
-				);
-				current.push(distance);
-				if (distance < rowMin) rowMin = distance;
-			}
-			if (rowMin > budget) return budget + 1;
-			previous = current;
+			const next = editDistanceRow(token[i - 1] ?? '', word, previous);
+			if (next.rowMin > budget) return budget + 1;
+			previous = next.row;
 		}
 		// The final row is always `width + 1` entries by construction; the
 		// fallback lands in the same "over budget" branch if it ever was not.
@@ -217,17 +236,33 @@
 		return `${entry.type}:${entry.artistSlug ?? ''}/${entry.albumSlug ?? ''}/${entry.slug}`;
 	}
 
+	/** Score one index entry against every query token (AND semantics —
+	 * any miss rejects the entry). Returns the best (lowest) per-token
+	 * match score, or null. */
+	function scoreEntry(entry: SearchIndexEntry, tokens: string[]): number | null {
+		const name = foldText(entry.name);
+		const words = name.split(/[^a-z0-9]+/);
+
+		let min = MatchPrefix;
+		for (const token of tokens) {
+			const score = matchToken(token, name, words);
+			if (score === null) return null;
+			min = Math.min(min, score);
+		}
+		return min;
+	}
+
 	const search = $derived.by(() => {
 		const q = foldText(query.trim());
 		if (indexState !== 'ready' || q.length < MIN_QUERY_LENGTH) {
-			return { list: [] as SearchIndexEntry[], total: 0, strongCount: 0 };
+			return { list: [] as SearchIndexEntry[], strongCount: 0, total: 0 };
 		}
 
 		/* Multi-word queries match with AND semantics — every token must hit
 		 * somewhere; a single phrase "beaut babies" used to find nothing. */
 		const tokens = q.split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
 		if (tokens.length === 0) {
-			return { list: [] as SearchIndexEntry[], total: 0, strongCount: 0 };
+			return { list: [] as SearchIndexEntry[], strongCount: 0, total: 0 };
 		}
 
 		/* Candidates keep (entry, order=entry score) and bucket into strong
@@ -249,20 +284,8 @@
 			const key = entryKey(entry);
 			if (seen.includes(key)) continue;
 
-			const name = foldText(entry.name);
-			const words = name.split(/[^a-z0-9]+/);
-
-			let min = MatchPrefix;
-			let scored = true;
-			for (const token of tokens) {
-				const score = matchToken(token, name, words);
-				if (score === null) {
-					scored = false;
-					break;
-				}
-				min = Math.min(min, score);
-			}
-			if (!scored) continue;
+			const min = scoreEntry(entry, tokens);
+			if (min === null) continue;
 
 			seen.push(key);
 			total += 1;
@@ -273,7 +296,7 @@
 			.sort((a, b) => a.order - b.order)
 			.slice(0, MAX_RESULTS)
 			.map((candidate) => candidate.entry);
-		return { list, total, strongCount: Math.min(strong.length, list.length) };
+		return { list, strongCount: Math.min(strong.length, list.length), total };
 	});
 
 	/** Keyboard access for the results: ↓ from the field moves focus into
@@ -291,10 +314,16 @@
 		}
 	}
 
+	/** Focused result anchors of the results list, or [] while closed. */
+	function resultAnchors(): HTMLAnchorElement[] {
+		if (!resultsList) return [];
+		return [...resultsList.querySelectorAll<HTMLAnchorElement>('li a')];
+	}
+
 	function handleResultsKeydown(event: KeyboardEvent): void {
 		const anchor = (event.target as HTMLElement | null)?.closest('a');
 		if (!(anchor instanceof HTMLElement)) return;
-		const anchors = [...(resultsList?.querySelectorAll<HTMLAnchorElement>('li a') ?? [])];
+		const anchors = resultAnchors();
 		const here = anchors.indexOf(anchor);
 		if (event.key === 'Escape') {
 			event.preventDefault();
@@ -302,10 +331,10 @@
 			searchField?.focus();
 		} else if (event.key === 'ArrowDown') {
 			event.preventDefault();
-			(here + 1 < anchors.length ? anchors[here + 1] : searchField)?.focus();
+			(anchors[here + 1] ?? searchField)?.focus();
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault();
-			(here > 0 ? anchors[here - 1] : searchField)?.focus();
+			(anchors[here - 1] ?? searchField)?.focus();
 		}
 	}
 

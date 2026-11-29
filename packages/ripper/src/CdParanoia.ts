@@ -26,7 +26,7 @@ export class CdParanoia {
 	 * reports no tracks.
 	 */
 	async getToc(): Promise<DiscToc> {
-		const { stdout, stderr } = await this.exec(['-Q', '-d', this.device]);
+		const { stderr, stdout } = await this.exec(['-Q', '-d', this.device]);
 		const output = `${stdout}\n${stderr}`;
 		const toc = this.parseToc(output);
 
@@ -64,7 +64,7 @@ export class CdParanoia {
 					);
 					return;
 				}
-				resolve({ stdout, stderr });
+				resolve({ stderr, stdout });
 			});
 		});
 	}

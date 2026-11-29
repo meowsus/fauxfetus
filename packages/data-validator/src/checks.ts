@@ -1,4 +1,4 @@
-import type { IAudioMetadata } from 'music-metadata';
+import type { IAudioMetadata, ITag } from 'music-metadata';
 import { z } from 'zod';
 import { ApeTagValidationError, FormatValidationError, SchemaValidationError } from './errors';
 
@@ -53,44 +53,58 @@ export function validateApeTags(path: string, metadata: IAudioMetadata): void {
 		throw new ApeTagValidationError(path, 'APEv2 tags missing or malformed', []);
 	}
 
-	const album = tags.filter((item) => item.id === 'ALBUM');
+	assertSingleApeValue(path, tags, { plural: 'albums', tagId: 'ALBUM', valueName: 'Album name' });
+	assertSingleApeValue(path, tags, {
+		plural: 'artists',
+		tagId: 'ARTIST',
+		valueName: 'Artist name'
+	});
+	assertSingleApeValue(path, tags, {
+		plural: 'track titles',
+		tagId: 'TITLE',
+		valueName: 'Track title'
+	});
+	assertSingleApeValue(path, tags, {
+		allowEmpty: true,
+		plural: 'compilation entries',
+		tagId: 'COMPILATION',
+		valueName: 'Compilation value'
+	});
+	validateComposers(path, tags);
+}
 
-	if (album.length > 1) {
-		throw new ApeTagValidationError(path, 'Too many albums', tags);
+/** One APE field may carry at most one entry, and (unless the field is
+ * optional) that entry's value must be a string. An optional field with
+ * no entry passes silently; a required field with no entry fails the
+ * same string check (no match → no value → not a string). */
+function assertSingleApeValue(path: string, tags: ITag[], check: SingleApeValueCheck): void {
+	const { allowEmpty = false, plural, tagId, valueName } = check;
+	const matches = tags.filter((item) => item.id === tagId);
+
+	if (matches.length > 1) {
+		throw new ApeTagValidationError(path, `Too many ${plural}`, tags);
 	}
-
-	if (typeof album[0]?.value !== 'string') {
-		throw new ApeTagValidationError(path, 'Album name not a string', tags);
+	if (matches.length === 0 && allowEmpty) {
+		return;
 	}
-
-	const artist = tags.filter((item) => item.id === 'ARTIST');
-
-	if (artist.length > 1) {
-		throw new ApeTagValidationError(path, 'Too many artists', tags);
+	if (typeof matches[0]?.value !== 'string') {
+		throw new ApeTagValidationError(path, `${valueName} not a string`, tags);
 	}
+}
 
-	if (typeof artist[0]?.value !== 'string') {
-		throw new ApeTagValidationError(path, 'Artist name not a string', tags);
-	}
+interface SingleApeValueCheck {
+	/** Plural noun for the "too many" error, e.g. 'albums'. */
+	plural: string;
+	/** APE field id, e.g. 'ALBUM'. */
+	tagId: string;
+	/** A field name for the "not a string" error, e.g. 'Album name'. */
+	valueName: string;
+	/** An absent field is acceptable (the COMPILATION flag). */
+	allowEmpty?: boolean;
+}
 
-	const title = tags.filter((item) => item.id === 'TITLE');
-
-	if (title.length > 1) {
-		throw new ApeTagValidationError(path, 'Too many track titles', tags);
-	}
-
-	if (typeof title[0]?.value !== 'string') {
-		throw new ApeTagValidationError(path, 'Track title not a string', tags);
-	}
-
-	const compilation = tags.filter((item) => item.id === 'COMPILATION');
-
-	if (compilation.length > 1) {
-		throw new ApeTagValidationError(path, 'Too many compilation entries', tags);
-	} else if (compilation.length === 1 && typeof compilation[0]?.value !== 'string') {
-		throw new ApeTagValidationError(path, 'Compilation value not a string', tags);
-	}
-
+/** COMPOSER must exist at all, and every entry must carry a string value. */
+function validateComposers(path: string, tags: ITag[]): void {
 	const composer = tags.filter((item) => item.id === 'COMPOSER');
 
 	if (composer.length === 0) {

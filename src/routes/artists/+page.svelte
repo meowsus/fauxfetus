@@ -13,7 +13,7 @@
 
 	let { data }: { data: PageData } = $props();
 
-	const breadcrumbItems = [{ name: 'Home', href: '/' as const }, { name: 'Artists' }];
+	const breadcrumbItems = [{ href: '/' as const, name: 'Home' }, { name: 'Artists' }];
 
 	/** Thousands separators so counts read like the mockups: 3,532 — not 3532. */
 	const formatCount = (value: number): string => value.toLocaleString('en-US');
@@ -22,8 +22,8 @@
 	const pageTitle = 'Artists';
 	const pageDescription = 'Browse the collection of experimental music artists on Faux Fetus.';
 	const ogTags = ogMeta({
-		title: pageTitle,
 		description: pageDescription,
+		title: pageTitle,
 		url: pageUrl
 	});
 	const collectionLd = jsonLdCollectionPage(pageUrl, 'Artists');

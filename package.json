@@ -35,6 +35,8 @@
 		"@types/node": "^26.6.11",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
+		"eslint-plugin-perfectionist": "^5.14.0",
+		"eslint-plugin-sonarjs": "^4.2.3",
 		"eslint-plugin-svelte": "^3.24.1",
 		"fs-extra": "catalog:fs-extra",
 		"globals": "^17.14.0",

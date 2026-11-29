@@ -9,7 +9,7 @@
 		shouldHideArtist?: boolean;
 	}
 
-	let { tracks, shouldHideArtist = false }: Props = $props();
+	let { shouldHideArtist = false, tracks }: Props = $props();
 
 	const playerStore = getPlayerContext();
 	const actionsStore = getPlayerActions();

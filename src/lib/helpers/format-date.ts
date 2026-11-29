@@ -1,20 +1,20 @@
 const FORMATTER = new Intl.DateTimeFormat('en-US', {
-	year: 'numeric',
-	month: 'long',
 	day: 'numeric',
-	timeZone: 'UTC'
+	month: 'long',
+	timeZone: 'UTC',
+	year: 'numeric'
 });
 
 const SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
-	year: 'numeric',
-	month: 'short',
 	day: 'numeric',
-	timeZone: 'UTC'
+	month: 'short',
+	timeZone: 'UTC',
+	year: 'numeric'
 });
 
 const MONTH_DAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
-	month: 'short',
 	day: 'numeric',
+	month: 'short',
 	timeZone: 'UTC'
 });
 

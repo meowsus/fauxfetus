@@ -12,12 +12,12 @@ export interface CatalogIndex {
 
 export function buildCatalogIndex(catalog: Artist[]): CatalogIndex {
 	return {
-		artistBySlug: new Map(catalog.map((artist) => [artist.slug, artist])),
 		albumNamesByPath: new Map(
 			catalog.flatMap((artist) =>
 				artist.albums.map((album) => [`${artist.slug}/${album.slug}`, album.name] as const)
 			)
 		),
+		artistBySlug: new Map(catalog.map((artist) => [artist.slug, artist])),
 		errors: []
 	};
 }
@@ -49,14 +49,14 @@ export function resolveMusicGroup(
 				);
 				return null;
 			}
-			return { slug: album.slug, name: album.name, trackCount: album.tracks.length };
+			return { name: album.name, slug: album.slug, trackCount: album.tracks.length };
 		})
 		.filter((album): album is { slug: string; name: string; trackCount: number } => album !== null);
 
 	return {
-		artistSlug: artist.slug,
+		albums,
 		artistName: artist.name,
-		albums
+		artistSlug: artist.slug
 	};
 }
 

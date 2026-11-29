@@ -17,8 +17,8 @@ export const trailingSlash = 'always';
 const load: LayoutServerLoad = async () => {
 	const catalog = await readCatalog();
 	return {
-		artistCount: catalog.length,
 		albumCount: catalog.reduce((total, artist) => total + artist.albums.length, 0),
+		artistCount: catalog.length,
 		trackCount: catalog.reduce(
 			(total, artist) => total + artist.albums.reduce((sum, album) => sum + album.tracks.length, 0),
 			0

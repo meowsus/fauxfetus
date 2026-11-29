@@ -18,13 +18,13 @@
 	const pageDescription =
 		"A collection of experimental music you never heard of or even want to listen to made by people you don't care about.";
 	const ogTags = ogMeta({
-		title: pageTitle,
 		description: pageDescription,
-		url: pageUrl,
-		type: 'website'
+		title: pageTitle,
+		type: 'website',
+		url: pageUrl
 	});
 	const webSiteLd = jsonLdWebsite();
-	const breadcrumbLd = jsonLdBreadcrumb([{ name: 'Home', href: '/' }]);
+	const breadcrumbLd = jsonLdBreadcrumb([{ href: '/', name: 'Home' }]);
 
 	const formatCount = (value: number): string => value.toLocaleString('en-US');
 </script>

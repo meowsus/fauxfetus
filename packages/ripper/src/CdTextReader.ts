@@ -50,7 +50,7 @@ export class CdTextReader {
 	async read(): Promise<CdTextData> {
 		let output: string;
 		try {
-			const { stdout, stderr } = await this.exec(['cdtext', '--device', this.device]);
+			const { stderr, stdout } = await this.exec(['cdtext', '--device', this.device]);
 			output = `${stdout}\n${stderr}`;
 		} catch {
 			return { ...EMPTY };
@@ -77,7 +77,7 @@ export class CdTextReader {
 						reject(err);
 						return;
 					}
-					resolve({ stdout, stderr });
+					resolve({ stderr, stdout });
 				}
 			);
 		});

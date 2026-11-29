@@ -4,9 +4,9 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async () => {
 	const catalog = await readCatalog();
 	const artists = catalog.map((artist) => ({
-		slug: artist.slug,
+		albumCount: artist.albums.length,
 		name: artist.name,
-		albumCount: artist.albums.length
+		slug: artist.slug
 	}));
 	return { artists };
 };

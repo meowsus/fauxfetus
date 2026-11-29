@@ -24,8 +24,8 @@
 	const albumCount = $derived(data.artist.albums.length);
 	const trackCount = $derived(data.artist.albums.reduce((sum, album) => sum + album.trackCount, 0));
 	const breadcrumbItems = $derived([
-		{ name: 'Home', href: '/' as const },
-		{ name: 'Artists', href: '/artists' as const },
+		{ href: '/' as const, name: 'Home' },
+		{ href: '/artists' as const, name: 'Artists' },
 		{ name: data.artist.name }
 	]);
 
@@ -34,19 +34,19 @@
 	const pageDescription = $derived(`Browse albums by ${data.artist.name} on Faux Fetus.`);
 	const ogTags = $derived(
 		ogMeta({
-			title: pageTitle,
 			description: pageDescription,
+			title: pageTitle,
 			url: pageUrl
 		})
 	);
 	const musicGroupLd = $derived(
 		jsonLdMusicGroup({
-			name: data.artist.name,
-			slug: data.artist.slug,
 			albums: data.artist.albums.map((a) => ({
 				name: a.name,
 				slug: a.slug
-			}))
+			})),
+			name: data.artist.name,
+			slug: data.artist.slug
 		})
 	);
 	const breadcrumbLd = $derived(jsonLdBreadcrumb(breadcrumbItems));

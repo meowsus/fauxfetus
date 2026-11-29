@@ -23,7 +23,7 @@
 		trackLabel?: string;
 	}
 
-	let { metadata, links = {}, trackLabel }: Props = $props();
+	let { links = {}, metadata, trackLabel }: Props = $props();
 
 	function formatDuration(seconds: number): string {
 		const m = Math.floor(seconds / 60);
@@ -72,10 +72,10 @@
 			? [
 					...(metadata.common.title ? [{ label: 'Title', value: metadata.common.title }] : []),
 					...(metadata.common.artist
-						? [{ label: 'Artist', value: metadata.common.artist, href: links.artist }]
+						? [{ href: links.artist, label: 'Artist', value: metadata.common.artist }]
 						: []),
 					...(metadata.common.album
-						? [{ label: 'Album', value: metadata.common.album, href: links.album }]
+						? [{ href: links.album, label: 'Album', value: metadata.common.album }]
 						: []),
 					...(trackLabel
 						? [{ label: 'Track', value: trackLabel }]
@@ -131,7 +131,7 @@
 	<dl class="meta tnum">
 		{#if tagRows.length > 0}
 			<dt class="grp">Tags</dt>
-			{#each tagRows as { label, value, href } (label)}
+			{#each tagRows as { href, label, value } (label)}
 				<div class="row">
 					<dt>{label}</dt>
 					<dd>

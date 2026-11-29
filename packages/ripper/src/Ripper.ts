@@ -103,17 +103,30 @@ export class Ripper {
 			}
 		}
 
-		const trackTitles: (string | null)[] = [];
-		for (let i = 0; i < toc.trackCount; i++) {
-			trackTitles.push(cdText.trackTitles[i] ?? existing?.trackTitles[i] ?? null);
-		}
-
 		return {
 			albumTitle: cdText.albumTitle ?? existing?.albumTitle ?? null,
 			artistName: cdText.artistName ?? existing?.artistName ?? null,
-			composers: cdText.composer ? [cdText.composer] : (existing?.composers ?? []),
-			trackTitles
+			composers: this.mergeComposers(cdText, existing),
+			trackTitles: this.mergeTrackTitles(cdText, existing, toc.trackCount)
 		};
+	}
+
+	/** CD-TEXT composer wins; otherwise the matched album's list. */
+	private mergeComposers(cdText: CdTextData, existing: ExistingAlbumMatch | null): string[] {
+		return cdText.composer ? [cdText.composer] : (existing?.composers ?? []);
+	}
+
+	/** Per-track titles: CD-TEXT first, matched album second, null fallback. */
+	private mergeTrackTitles(
+		cdText: CdTextData,
+		existing: ExistingAlbumMatch | null,
+		trackCount: number
+	): (string | null)[] {
+		const trackTitles: (string | null)[] = [];
+		for (let i = 0; i < trackCount; i++) {
+			trackTitles.push(cdText.trackTitles[i] ?? existing?.trackTitles[i] ?? null);
+		}
+		return trackTitles;
 	}
 
 	/** Whether CD-TEXT yielded any usable field at all. */
@@ -151,9 +164,9 @@ export class Ripper {
 		let i = 0;
 		for (;;) {
 			const next = await input({
+				default: i < composerDefaults.length ? composerDefaults[i] : '',
 				message:
-					i === 0 ? 'Composer (blank for Unknown):' : 'Add another composer (blank to finish):',
-				default: i < composerDefaults.length ? composerDefaults[i] : ''
+					i === 0 ? 'Composer (blank for Unknown):' : 'Add another composer (blank to finish):'
 			});
 			const t = next.trim();
 			if (!t) break;
@@ -172,16 +185,16 @@ export class Ripper {
 		defaults: AlbumDefaults
 	): Promise<TrackMetadata[]> {
 		const hasTitles = await confirm({
-			message: 'Does this album have track titles?',
-			default: true
+			default: true,
+			message: 'Does this album have track titles?'
 		});
 
 		const tracks: TrackMetadata[] = [];
 		for (let n = 1; n <= trackCount; n++) {
 			const title = hasTitles
 				? await input({
-						message: `Track ${pad(n)} title (blank for Untitled):`,
-						default: defaults.trackTitles[n - 1] ?? ''
+						default: defaults.trackTitles[n - 1] ?? '',
+						message: `Track ${pad(n)} title (blank for Untitled):`
 					})
 				: '';
 			tracks.push({ number: n, title: title.trim() || 'Untitled' });
@@ -199,8 +212,8 @@ export class Ripper {
 		if (!hasMp3) return 'keep';
 
 		const replace = await confirm({
-			message: `Artist '${album.artistName}' / Album '${album.albumTitle}' already exists. Replace with new rip?`,
-			default: false
+			default: false,
+			message: `Artist '${album.artistName}' / Album '${album.albumTitle}' already exists. Replace with new rip?`
 		});
 		return replace ? 'replace' : 'abort';
 	}
@@ -287,11 +300,11 @@ export class Ripper {
 	/** Build the APEv2 tag map for a single track. */
 	private tagsFor(album: AlbumMetadata, track: TrackMetadata): Record<string, string> {
 		return {
-			ARTIST: album.artistName,
 			ALBUM: album.albumTitle,
+			ARTIST: album.artistName,
+			COMPOSER: album.composer,
 			TITLE: track.title,
-			TRACK: String(track.number),
-			COMPOSER: album.composer
+			TRACK: String(track.number)
 		};
 	}
 
@@ -310,8 +323,8 @@ export class Ripper {
 	 */
 	private async promptRequired(message: string, defaultValue: string | null): Promise<string> {
 		return input({
-			message,
 			default: defaultValue ?? '',
+			message,
 			validate: (value) => (value.trim().length > 0 ? true : 'This field is required.')
 		});
 	}

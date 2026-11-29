@@ -40,10 +40,10 @@
 	const trackNumberLabel = $derived(trackNumber < 10 ? `0${trackNumber}` : String(trackNumber));
 
 	const breadcrumbItems = $derived([
-		{ name: 'Home', href: '/' as const },
-		{ name: 'Artists', href: '/artists' as const },
-		{ name: data.track.artistName, href: artistHref },
-		{ name: data.track.albumName, href: albumHref },
+		{ href: '/' as const, name: 'Home' },
+		{ href: '/artists' as const, name: 'Artists' },
+		{ href: artistHref, name: data.track.artistName },
+		{ href: albumHref, name: data.track.albumName },
 		{ name: data.track.name }
 	]);
 
@@ -56,19 +56,19 @@
 	);
 	const ogTags = $derived(
 		ogMeta({
-			title: pageTitle,
 			description: pageDescription,
+			title: pageTitle,
 			url: pageUrl
 		})
 	);
 	const trackLd = $derived(
 		jsonLdMusicRecording({
-			name: data.track.name,
-			slug: data.track.slug,
-			artistSlug: data.track.artistSlug,
-			artistName: data.track.artistName,
+			albumName: data.track.albumName,
 			albumSlug: data.track.albumSlug,
-			albumName: data.track.albumName
+			artistName: data.track.artistName,
+			artistSlug: data.track.artistSlug,
+			name: data.track.name,
+			slug: data.track.slug
 		})
 	);
 	const breadcrumbLd = $derived(jsonLdBreadcrumb(breadcrumbItems));
@@ -119,6 +119,6 @@
 
 <MetadataTable
 	metadata={data.metadata}
-	links={{ artist: artistHref, album: albumHref }}
+	links={{ album: albumHref, artist: artistHref }}
 	trackLabel={`${trackNumber} of ${data.playlist.length}`}
 />

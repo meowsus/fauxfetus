@@ -80,23 +80,34 @@ export class ExistingAlbumMatcher {
 		let best: { match: ExistingAlbumMatch; totalDelta: number } | null = null;
 
 		for (const artist of catalog) {
-			for (const album of artist.albums) {
-				// The ripper handles standard albums only — skip compilations.
-				if (album.isCompilation) continue;
-				if (album.tracks.length !== toc.trackCount) continue;
-
-				const sorted = [...album.tracks].sort((a, b) => a.number - b.number);
-				const deltas = this.durationDeltas(sorted, trackMeta, toc.trackLengthsSeconds);
-				if (!deltas) continue;
-
-				const totalDelta = deltas.reduce((sum, d) => sum + d, 0);
-				if (!best || totalDelta < best.totalDelta) {
-					best = { match: this.extractMatch(sorted, trackMeta), totalDelta };
-				}
-			}
+			best = this.findBestAlbumForArtist(artist.albums, trackMeta, toc, best);
 		}
 
 		return best?.match ?? null;
+	}
+
+	/** Best non-compilation, track-count-matching album of one artist's
+	 *  discography, or `best` unchanged when nothing beats it. */
+	private findBestAlbumForArtist(
+		albums: CatalogAlbum[],
+		trackMeta: Record<string, TrackMetadataEntry>,
+		toc: DiscToc,
+		best: { match: ExistingAlbumMatch; totalDelta: number } | null
+	): { match: ExistingAlbumMatch; totalDelta: number } | null {
+		for (const album of albums) {
+			if (album.isCompilation) continue;
+			if (album.tracks.length !== toc.trackCount) continue;
+
+			const sorted = [...album.tracks].sort((a, b) => a.number - b.number);
+			const deltas = this.durationDeltas(sorted, trackMeta, toc.trackLengthsSeconds);
+			if (!deltas) continue;
+
+			const totalDelta = deltas.reduce((sum, d) => sum + d, 0);
+			if (!best || totalDelta < best.totalDelta) {
+				best = { match: this.extractMatch(sorted, trackMeta), totalDelta };
+			}
+		}
+		return best;
 	}
 
 	/**

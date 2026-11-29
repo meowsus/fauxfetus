@@ -23,9 +23,9 @@
 	const artistHref = $derived(`artists/${data.album.artistSlug}` as const);
 	const zipPath = $derived(albumZipPath(data.album.artistSlug, data.album.slug));
 	const breadcrumbItems = $derived([
-		{ name: 'Home', href: '/' as const },
-		{ name: 'Artists', href: '/artists' as const },
-		{ name: data.album.artistName, href: artistHref },
+		{ href: '/' as const, name: 'Home' },
+		{ href: '/artists' as const, name: 'Artists' },
+		{ href: artistHref, name: data.album.artistName },
 		{ name: data.album.name }
 	]);
 
@@ -36,21 +36,21 @@
 	);
 	const ogTags = $derived(
 		ogMeta({
-			title: pageTitle,
 			description: pageDescription,
+			title: pageTitle,
 			url: pageUrl
 		})
 	);
 	const albumLd = $derived(
 		jsonLdMusicAlbum({
+			artistName: data.album.artistName,
+			artistSlug: data.album.artistSlug,
 			name: data.album.name,
 			slug: data.album.slug,
-			artistSlug: data.album.artistSlug,
-			artistName: data.album.artistName,
 			tracks: data.album.tracks.map((t) => ({
 				name: t.name,
-				slug: t.slug,
-				number: t.number
+				number: t.number,
+				slug: t.slug
 			}))
 		})
 	);

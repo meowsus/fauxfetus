@@ -9,7 +9,7 @@ export const entries = async () => {
 
 	for (const artist of catalog) {
 		for (const album of artist.albums) {
-			entries.push({ artistSlug: artist.slug, albumSlug: album.slug });
+			entries.push({ albumSlug: album.slug, artistSlug: artist.slug });
 		}
 	}
 
@@ -17,7 +17,7 @@ export const entries = async () => {
 };
 
 export const load: PageServerLoad = async ({ params }) => {
-	const { artistSlug, albumSlug } = params;
+	const { albumSlug, artistSlug } = params;
 
 	const catalog = await readCatalog();
 
@@ -30,21 +30,21 @@ export const load: PageServerLoad = async ({ params }) => {
 	if (!fullAlbum) throw error(404, 'Album not found');
 
 	const album = {
-		slug: fullAlbum.slug,
-		name: fullAlbum.name,
-		artistSlug: fullAlbum.artistSlug,
 		artistName: fullAlbum.artistName,
+		artistSlug: fullAlbum.artistSlug,
 		isCompilation: fullAlbum.isCompilation,
+		name: fullAlbum.name,
+		slug: fullAlbum.slug,
 		tracks: fullAlbum.tracks.map((track) => ({
-			slug: track.slug,
-			name: track.name,
-			artistSlug: track.artistSlug,
-			artistName: track.artistName,
-			albumSlug: track.albumSlug,
 			albumName: track.albumName,
-			isCompilation: track.isCompilation,
+			albumSlug: track.albumSlug,
+			artistName: track.artistName,
+			artistSlug: track.artistSlug,
 			audioUrl: track.audioUrl,
-			number: track.number
+			isCompilation: track.isCompilation,
+			name: track.name,
+			number: track.number,
+			slug: track.slug
 		}))
 	};
 

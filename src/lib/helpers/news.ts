@@ -73,12 +73,12 @@ export async function readNews(): Promise<NewsPost[]> {
 			const html = await marked.parse(raw.raw);
 
 			return {
-				slug: raw.slug,
-				title: raw.title,
 				date: raw.date,
 				excerpt: excerptFromRaw(raw.raw),
+				html,
 				music,
-				html
+				slug: raw.slug,
+				title: raw.title
 			};
 		})
 	);
@@ -97,11 +97,11 @@ export async function readNews(): Promise<NewsPost[]> {
 export async function readNewsSummary(): Promise<NewsPostMeta[]> {
 	const posts = await readNews();
 	return posts.map((post) => ({
-		slug: post.slug,
-		title: post.title,
 		date: post.date,
 		excerpt: post.excerpt,
-		music: post.music
+		music: post.music,
+		slug: post.slug,
+		title: post.title
 	}));
 }
 
@@ -120,35 +120,44 @@ export async function readNewsPost(slug: string): Promise<NewsPost | undefined> 
  * a single "new artist" item. The group date links to the post, since the
  * post is what owns each item's date.
  */
+/**
+ * One music group from a post: bare-artist entries become one "new artist"
+ * item, album entries become one item per album, all deduped via `seen`.
+ */
+function collectMusicItems(group: PostMusicGroup, seen: Set<string>): NewsReleaseItem[] {
+	const items: NewsReleaseItem[] = [];
+
+	if (group.albums.length === 0 && !seen.has(`artist:${group.artistSlug}`)) {
+		seen.add(`artist:${group.artistSlug}`);
+		items.push({
+			artistName: group.artistName,
+			artistSlug: group.artistSlug
+		});
+	}
+	for (const album of group.albums) {
+		const key = `album:${group.artistSlug}/${album.slug}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		items.push({
+			albumName: album.name,
+			albumSlug: album.slug,
+			artistName: group.artistName,
+			artistSlug: group.artistSlug,
+			trackCount: album.trackCount
+		});
+	}
+
+	return items;
+}
+
 export function getRecentReleaseGroups(posts: NewsPostMetadata[]): NewsReleaseGroup[] {
 	const groups: NewsReleaseGroup[] = [];
 	const seen = new Set<string>();
 
 	for (const post of posts) {
-		const items: NewsReleaseItem[] = [];
-		for (const group of post.music) {
-			if (group.albums.length === 0 && !seen.has(`artist:${group.artistSlug}`)) {
-				seen.add(`artist:${group.artistSlug}`);
-				items.push({
-					artistSlug: group.artistSlug,
-					artistName: group.artistName
-				});
-			}
-			for (const album of group.albums) {
-				const key = `album:${group.artistSlug}/${album.slug}`;
-				if (seen.has(key)) continue;
-				seen.add(key);
-				items.push({
-					artistSlug: group.artistSlug,
-					artistName: group.artistName,
-					albumSlug: album.slug,
-					albumName: album.name,
-					trackCount: album.trackCount
-				});
-			}
-		}
+		const items = post.music.flatMap((group) => collectMusicItems(group, seen));
 		if (items.length > 0) {
-			groups.push({ slug: post.slug, date: post.date, items });
+			groups.push({ date: post.date, items, slug: post.slug });
 		}
 	}
 
@@ -161,9 +170,9 @@ export function getRecentPosts(
 	cap: number = RECENT_POST_CAP
 ): NewsTeaser[] {
 	return posts.slice(0, cap).map((post) => ({
-		slug: post.slug,
-		title: post.title,
 		date: post.date,
-		excerpt: post.excerpt
+		excerpt: post.excerpt,
+		slug: post.slug,
+		title: post.title
 	}));
 }

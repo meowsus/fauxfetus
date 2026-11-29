@@ -89,8 +89,8 @@
 	): void {
 		logPlayerEvent('load-playlist', {
 			count: tracks.length,
-			start: startIndex,
-			radio: options.isRadio ?? false
+			radio: options.isRadio ?? false,
+			start: startIndex
 		});
 		if (!player) return;
 
@@ -109,10 +109,10 @@
 		// Update store
 		playerStore.update((state) => ({
 			...state,
+			currentTrackIndex: startIndex,
 			isPlaying: false,
 			isRadio: options.isRadio ?? state.isRadio,
-			playlist: tracks,
-			currentTrackIndex: startIndex
+			playlist: tracks
 		}));
 
 		// Reset progress state
@@ -150,7 +150,7 @@
 		// forcePlay rides on the app's belief that music is playing: a normal
 		// skip continues playback, and a skip out of a silently-parked dead
 		// source (wasPlaying is false on it) still resumes — see recovery note
-		const data: PlayerDiagData = { kind: 'next', via, force: isPlaying };
+		const data: PlayerDiagData = { force: isPlaying, kind: 'next', via };
 		if (currentIndex != null) data['from'] = currentIndex;
 		logPlayerEvent('command', data);
 		player?.next(null, isPlaying, null);
@@ -162,18 +162,18 @@
 	}
 
 	const actions: PlayerActions = {
+		// onplay syncs the store index, so a bare gotoTrack is enough
+		jumpTo: doJumpTo,
 		loadPlaylist,
-		play: doPlay,
-		pause: doPause,
-		togglePlay: doTogglePlay,
-		prev: () => {
-			doPrev('ui');
-		},
 		next: () => {
 			doNext('ui');
 		},
-		// onplay syncs the store index, so a bare gotoTrack is enough
-		jumpTo: doJumpTo
+		pause: doPause,
+		play: doPlay,
+		prev: () => {
+			doPrev('ui');
+		},
+		togglePlay: doTogglePlay
 	};
 
 	// ── Gapless5 callbacks → store sync ────────────────────────────────
@@ -186,8 +186,8 @@
 
 		playerStore.update((state) => ({
 			...state,
-			isPlaying: true,
-			currentTrackIndex: index >= 0 ? index : state.currentTrackIndex
+			currentTrackIndex: index >= 0 ? index : state.currentTrackIndex,
+			isPlaying: true
 		}));
 		updateMediaSessionPlaybackState(true);
 	}
@@ -259,7 +259,7 @@
 	}
 
 	function handleFinishedAll(): void {
-		const { isRadio, allTracks } = $playerStore;
+		const { allTracks, isRadio } = $playerStore;
 
 		if (isRadio && allTracks.length > 0) {
 			// Auto-continue radio: generate fresh playlist and keep playing
@@ -311,10 +311,10 @@
 			if (!stallLogged && Date.now() - firstStallAt >= STALL_AFTER_MS) {
 				stallLogged = true;
 				logPlayerEvent('stall', {
-					track: player.getTrack(),
+					dur: Math.round(player.currentLength()),
 					index: player.getIndex(),
 					pos: Math.round(pos),
-					dur: Math.round(player.currentLength())
+					track: player.getTrack()
 				});
 			}
 		}, WATCHDOG_TICK_MS);
@@ -388,18 +388,18 @@
 	onMount(() => {
 		void import('@regosen/gapless-5').then(({ Gapless5 }) => {
 			player = new Gapless5({
+				loadLimit: 2,
+				logLevel: 2, // Info
+				loop: false,
+				shuffle: false,
+				shuffleButton: false,
+				startingTrack: 0,
 				// WebAudio (AudioContext/AudioBufferSourceNode) is suspended by mobile
 				// browsers when the screen is off, causing clicks/pops and eventual
 				// silence.  The reference demo uses useWebAudio: false for seamless
 				// album playback — pure HTML5 <audio> elements are managed by the
 				// OS media pipeline and continue playing correctly with screen off.
-				useWebAudio: false,
-				loop: false,
-				startingTrack: 0,
-				shuffle: false,
-				shuffleButton: false,
-				loadLimit: 2,
-				logLevel: 2 // Info
+				useWebAudio: false
 			});
 
 			player.onplay = handlePlay;
@@ -413,7 +413,7 @@
 			// Diagnostics hooks: the library's Error/Starting latches are invisible
 			// through onplay/onpause alone — record every load/unload/error edge.
 			player.onerror = (trackPath, error) => {
-				logPlayerEvent('error', { track: trackPath, message: String(error) });
+				logPlayerEvent('error', { message: String(error), track: trackPath });
 				scheduleRecovery('error');
 			};
 			player.onunload = (trackPath) => {
@@ -471,48 +471,29 @@
 	let parkPrevOpen = false;
 	let parkPrevIdx = -1;
 
-	$effect(() => {
-		const q = scrollEl;
-		if (!q || !queueOpen) {
-			// closed (or not mounted): the next open must classify as an
-			// open, not resume mid-list as an advance
-			parkPrevOpen = false;
-			parkPrevIdx = currentIndex ?? -1;
-			return;
-		}
-		const idx = currentIndex;
-		if (idx == null || idx < 0 || idx >= playlist.length) return;
+	/** Scroll-space target for parking the queue: a fresh set starts at
+	 * the top (row 1 under the head); otherwise the track after the
+	 * playing one — the last track rows itself up. Exactly at the row's
+	 * top edge, no sliver of the playing row above; the air under the
+	 * head is the head's margin plus the row's own padding, not scroll
+	 * math. Returns null when the row element is not rendered (skip the
+	 * park entirely). */
+	function parkTargetFor(q: HTMLElement, idx: number, trackCount: number): number | null {
+		if (idx <= 0) return 0;
+		const rows = q.querySelectorAll('ol > li');
+		const row = rows[Math.min(idx + 1, trackCount - 1)] as HTMLElement | undefined;
+		if (!row) return null;
+		const rowTop = row.getBoundingClientRect().top - q.getBoundingClientRect().top + q.scrollTop;
+		return Math.max(0, rowTop);
+	}
 
-		// target: the fresh set starts at the top (row 1 under the head);
-		// otherwise the track after the playing one — the last track rows
-		// itself up. Exactly at the row's top edge, no sliver of the
-		// playing row above; the air under the head is the head's margin
-		// plus the row's own padding, not scroll math.
-		let target = 0;
-		if (idx > 0) {
-			const rows = q.querySelectorAll('ol > li');
-			const row = rows[Math.min(idx + 1, playlist.length - 1)] as HTMLElement | undefined;
-			if (!row) return;
-			const rowTop = row.getBoundingClientRect().top - q.getBoundingClientRect().top + q.scrollTop;
-			target = Math.max(0, rowTop);
-		}
-
-		const opened = !parkPrevOpen;
-		const advanced = !opened && idx !== parkPrevIdx;
-		parkPrevOpen = true;
-		parkPrevIdx = idx;
-
-		// instant when opening, on unrelated reruns, and under reduced motion
-		if (!advanced || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			q.scrollTop = target;
-			return;
-		}
-
-		// glide: ease-out cubic, duration scaled by distance (one row ≈
-		// 200ms) and capped for far jumps
-		const from = q.scrollTop;
+	/** Ease-out scroll glide (one row ≈ 200ms, capped for far jumps) that
+	 * the user's own wheel/touch cancels rather than fighting the hand.
+	 * Returns the disposer for the effect's cleanup. */
+	function glideQueueTo(q: HTMLElement, target: number, from: number): () => void {
 		const delta = target - from;
-		if (Math.abs(delta) < 1) return;
+		if (Math.abs(delta) < 1) return () => undefined;
+
 		const dur = Math.min(400, 180 + Math.abs(delta) * 0.25);
 		const t0 = performance.now();
 		let raf = 0;
@@ -532,6 +513,34 @@
 			q.removeEventListener('wheel', stop);
 			q.removeEventListener('touchstart', stop);
 		};
+	}
+
+	$effect(() => {
+		const q = scrollEl;
+		if (!q || !queueOpen) {
+			// closed (or not mounted): the next open must classify as an
+			// open, not resume mid-list as an advance
+			parkPrevOpen = false;
+			parkPrevIdx = currentIndex ?? -1;
+			return;
+		}
+		const idx = currentIndex;
+		if (idx == null || idx < 0 || idx >= playlist.length) return;
+
+		const target = parkTargetFor(q, idx, playlist.length);
+		if (target === null) return;
+
+		const opened = !parkPrevOpen;
+		const advanced = !opened && idx !== parkPrevIdx;
+		parkPrevOpen = true;
+		parkPrevIdx = idx;
+
+		// instant when opening, on unrelated reruns, and under reduced motion
+		if (!advanced || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			q.scrollTop = target;
+			return;
+		}
+		return glideQueueTo(q, target, q.scrollTop);
 	});
 
 	// ── UI event handlers ──────────────────────────────────────────────

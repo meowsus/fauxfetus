@@ -42,8 +42,8 @@ function browserEnv(): { ua: string; online: boolean; visibility: string } {
 		document?: { visibilityState: string };
 	};
 	return {
-		ua: g.navigator?.userAgent ?? 'unavailable',
 		online: g.navigator?.onLine ?? false,
+		ua: g.navigator?.userAgent ?? 'unavailable',
 		visibility: g.document?.visibilityState ?? 'unknown'
 	};
 }
@@ -98,7 +98,7 @@ function sanitize(data: PlayerDiagData): PlayerDiagData {
 /** Append one transport event to the ring buffer and persist it. */
 export function logPlayerEvent(event: PlayerDiagEvent, data?: PlayerDiagData): void {
 	const list = load();
-	const entry: PlayerDiagEntry = { t: new Date().toISOString(), e: event };
+	const entry: PlayerDiagEntry = { e: event, t: new Date().toISOString() };
 	if (data) entry.d = sanitize(data);
 	list.push(entry);
 	entries = list.slice(-MAX_ENTRIES);
@@ -108,12 +108,12 @@ export function logPlayerEvent(event: PlayerDiagEvent, data?: PlayerDiagData): v
 /** Human-readable export — one line per event, for pasting into a bug report. */
 export function getPlayerDiagnosticDump(): string {
 	const list = load();
-	const { ua, online, visibility } = browserEnv();
+	const { online, ua, visibility } = browserEnv();
 	const head = [
 		`fauxfetus player diagnostics — ${new Date().toISOString()} — ${list.length} entries`,
 		`ua: ${ua}`,
 		`online: ${online} · visibility: ${visibility}`
 	];
-	const lines = list.map(({ t, e, d }) => `${t}  ${e}${d ? `  ${JSON.stringify(d)}` : ''}`);
+	const lines = list.map(({ d, e, t }) => `${t}  ${e}${d ? `  ${JSON.stringify(d)}` : ''}`);
 	return [...head, '---', ...lines].join('\n');
 }

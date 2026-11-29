@@ -100,7 +100,7 @@ function parseFrontmatter(data: unknown, file: string): { title: string; music: 
 	const title = requireString(record['title'], 'frontmatter requires a non-empty "title"', file);
 	const music = record['music'] === undefined ? [] : parseMusicEntries(record['music'], file);
 
-	return { title, music };
+	return { music, title };
 }
 
 /** Plain-text teaser: first paragraph of the raw markdown, markup stripped. */
@@ -139,10 +139,10 @@ export async function loadRawNewsFiles(): Promise<RawNewsFile[]> {
 			}
 
 			const contents = await fs.readFile(join(dir, name), 'utf-8');
-			const { data, content } = matter(contents);
+			const { content, data } = matter(contents);
 			const frontmatter = parseFrontmatter(data, file);
 
-			return { file, date, slug, title: frontmatter.title, music: frontmatter.music, raw: content };
+			return { date, file, music: frontmatter.music, raw: content, slug, title: frontmatter.title };
 		})
 	);
 }

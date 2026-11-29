@@ -11,8 +11,8 @@
 		status === 404 ? 'The page you are looking for does not exist.' : 'Something went wrong.';
 	const pageUrl = canonicalUrl(page.url.pathname);
 	const ogTags = ogMeta({
-		title: pageTitle,
 		description: pageDescription,
+		title: pageTitle,
 		url: pageUrl
 	});
 </script>

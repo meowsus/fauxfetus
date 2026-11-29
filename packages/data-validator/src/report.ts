@@ -22,35 +22,50 @@ export function printValidationReport(
 	}
 
 	if (failures.length === 0) {
-		const clean =
-			typeof summary.decoded === 'number' && (decodeWarnings?.length ?? 0) === 0
-				? ' — all decoded cleanly by ffmpeg'
-				: '';
-		out.log(`✓ Validated ${checked} track${checked === 1 ? '' : 's'}${clean}.`);
+		printSuccessLine(summary, out);
 	} else {
-		const grouped = groupByPath(failures);
-
-		out.error(
-			`✗ Found ${failures.length} error${failures.length === 1 ? '' : 's'} across ${grouped.size} file${grouped.size === 1 ? '' : 's'}:`
-		);
-		for (const [filePath, fileErrors] of grouped) {
-			out.error(`\n  ${filePath}`);
-			for (const error of fileErrors) {
-				out.error(`    - ${stripPathPrefix(error.message, filePath)}`);
-			}
-		}
+		printFailureGroups(failures, out);
 	}
 
-	if (decodeWarnings && decodeWarnings.length > 0) {
-		const n = decodeWarnings.length;
-		out.warn(
-			`⚠ ${n} track${n === 1 ? '' : 's'} decode with recoverable frame errors — ffmpeg dropped the damaged frames, so the audio plays, but the damage is real (re-rip candidates):`
-		);
-		for (const { path: filePath, error } of decodeWarnings) {
-			out.warn(`\n  ${filePath}\n    - ${stripPathPrefix(error.message, filePath)}`);
-		}
-	}
+	printDecodeWarnings(decodeWarnings, out);
 }
+
+const printSuccessLine = (summary: ValidationSummary, out: Console): void => {
+	const clean =
+		typeof summary.decoded === 'number' && (summary.decodeWarnings?.length ?? 0) === 0
+			? ' — all decoded cleanly by ffmpeg'
+			: '';
+	out.log(`✓ Validated ${summary.checked} track${summary.checked === 1 ? '' : 's'}${clean}.`);
+};
+
+const printFailureGroups = (failures: { path: string; error: Error }[], out: Console): void => {
+	const grouped = groupByPath(failures);
+
+	out.error(
+		`✗ Found ${failures.length} error${failures.length === 1 ? '' : 's'} across ${grouped.size} file${grouped.size === 1 ? '' : 's'}:`
+	);
+	for (const [filePath, fileErrors] of grouped) {
+		out.error(`\n  ${filePath}`);
+		for (const error of fileErrors) {
+			out.error(`    - ${stripPathPrefix(error.message, filePath)}`);
+		}
+	}
+};
+
+const printDecodeWarnings = (
+	decodeWarnings: { path: string; error: Error }[] | undefined,
+	out: Console
+): void => {
+	if (!decodeWarnings || decodeWarnings.length === 0) return;
+
+	const n = decodeWarnings.length;
+	out.warn(
+		`⚠ ${n} track${n === 1 ? '' : 's'} decode with recoverable frame errors — ffmpeg dropped the damaged frames, so the audio plays, but the damage is real (re-rip candidates):`
+	);
+	for (const { path: filePath, error } of decodeWarnings) {
+		out.warn(`\n  ${filePath}\n    - ${stripPathPrefix(error.message, filePath)}`);
+	}
+};
 
 const groupByPath = (failures: { path: string; error: Error }[]): Map<string, Error[]> => {
 	const grouped = new Map<string, Error[]>();

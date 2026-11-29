@@ -1,18 +1,18 @@
 import type { Track } from '@fauxfetus/data-generator';
 
 const APP_ICON_ARTWORK: MediaImage[] = [
-	{ src: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
-	{ src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' }
+	{ sizes: '192x192', src: '/icons/icon-192x192.png', type: 'image/png' },
+	{ sizes: '512x512', src: '/icons/icon-512x512.png', type: 'image/png' }
 ];
 
 export function updateMediaSessionMetadata(track: Track): void {
 	if (!('mediaSession' in navigator)) return;
 
 	navigator.mediaSession.metadata = new MediaMetadata({
-		title: track.name,
-		artist: track.artistName,
 		album: track.albumName,
-		artwork: APP_ICON_ARTWORK
+		artist: track.artistName,
+		artwork: APP_ICON_ARTWORK,
+		title: track.name
 	});
 }
 

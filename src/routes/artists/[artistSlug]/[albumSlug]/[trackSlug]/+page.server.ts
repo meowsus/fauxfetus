@@ -11,7 +11,7 @@ export const entries = async () => {
 	for (const artist of catalog) {
 		for (const album of artist.albums) {
 			for (const track of album.tracks) {
-				entries.push({ artistSlug: artist.slug, albumSlug: album.slug, trackSlug: track.slug });
+				entries.push({ albumSlug: album.slug, artistSlug: artist.slug, trackSlug: track.slug });
 			}
 		}
 	}
@@ -20,7 +20,7 @@ export const entries = async () => {
 };
 
 export const load: PageServerLoad = async ({ params }) => {
-	const { artistSlug, albumSlug, trackSlug } = params;
+	const { albumSlug, artistSlug, trackSlug } = params;
 
 	const catalog = await readCatalog();
 
@@ -39,15 +39,15 @@ export const load: PageServerLoad = async ({ params }) => {
 	const trackIndex = album.tracks.indexOf(fullTrack);
 
 	const track = {
-		slug: fullTrack.slug,
-		name: fullTrack.name,
-		artistSlug: fullTrack.artistSlug,
-		artistName: fullTrack.artistName,
-		albumSlug: fullTrack.albumSlug,
 		albumName: fullTrack.albumName,
-		isCompilation: fullTrack.isCompilation,
+		albumSlug: fullTrack.albumSlug,
+		artistName: fullTrack.artistName,
+		artistSlug: fullTrack.artistSlug,
 		audioUrl: fullTrack.audioUrl,
-		number: fullTrack.number
+		isCompilation: fullTrack.isCompilation,
+		name: fullTrack.name,
+		number: fullTrack.number,
+		slug: fullTrack.slug
 	};
 
 	// Metadata lives in a separate sidecar (track-metadata.json) keyed
@@ -58,5 +58,5 @@ export const load: PageServerLoad = async ({ params }) => {
 	// avoids leaking the sidecar shape to the client-side component.
 	const metadata = await readTrackMetadata(fullTrack.audioUrl);
 
-	return { track, playlist: album.tracks, startIndex: trackIndex, metadata };
+	return { metadata, playlist: album.tracks, startIndex: trackIndex, track };
 };
