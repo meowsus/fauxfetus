@@ -249,7 +249,7 @@ Everything else on this page is agent-executable. The lanes where a human must b
 
 - **Shipping**: `pnpm deploy` / `pnpm release` never run by agents (see commands table). Agents may run `pnpm build` + verification, then hand off.
 - **Lint config and budgets**: any edit to `eslint.config.js`, `scripts/lint/*`, the `pnpm lint` script, the gate `BASELINE`, or knip's policy shape — agents propose in prose; the owner applies or approves the diff (see "Suppression lanes").
-- **Version cuts**: `release.sh`'s git chores (version bump, tag, push) are the owner's. Agents may draft `CHANGELOG.md` bodies under `# Unreleased`; they don't cut versions.
+- **Version cuts**: `release.sh`'s git chores (version bump, tag, push) and every edit to `CHANGELOG.md` are the owner's. Agents never touch the changelog — not even drafting `# Unreleased` bodies; the release narrative is written in the owner's voice. Propose release-note lines in prose instead, and let the owner copy or reword. (2026-11-29 directive: a drafted `# Unreleased` section was applied and then reverted on request.)
 
 ## Build Verification
 
