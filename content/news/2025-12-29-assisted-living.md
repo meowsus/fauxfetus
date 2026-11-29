@@ -5,4 +5,4 @@ music:
     albums: [faux-faux-fest-24]
 ---
 
-[Assisted Living](/artists/assisted-living/faux-faux-fest-24) also played Faux Faux Fest '24. I added their track.
+[Assisted Living](/compilations/faux-faux-fest-24) also played Faux Faux Fest '24. I added their track.

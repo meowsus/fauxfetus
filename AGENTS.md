@@ -1,6 +1,6 @@
 # fauxfetus — agent instructions
 
-**fauxfetus**: static music catalog site for an independent label. SvelteKit (Svelte 5) + `@sveltejs/adapter-static`, fully prerendered, built to `./build/` and rsynced to the server — **no runtime server for the site**. Only server-side code: the PHP album-zip sidecar in `server/dl/` (rsynced separately; see below). Artists/albums/tracks come from JSON generated from `static/audio/` at build time; homepage "what's new" comes from `content/news/*.md`.
+**fauxfetus**: static music catalog site for an independent label. SvelteKit (Svelte 5) + `@sveltejs/adapter-static`, fully prerendered, built to `./build/` and rsynced to the server — **no runtime server for the site**. Only server-side code: the PHP album-zip sidecar in `server/dl/` (rsynced separately; see below). Artists, own albums, and first-class compilations/splits come from JSON generated from `static/audio/` at build time (`catalog.json` = `{artists, compilations}`; comp/split releases live only under `compilations` and are artist-anonymous); homepage "what's new" comes from `content/news/*.md`.
 
 ## ⚠️ MANDATORY: post-task verification
 
@@ -17,8 +17,9 @@ pnpm format  # prettier auto-fix
 ## Map
 
 - `src/lib/helpers/catalog.ts`, `news.ts` — **SERVER-ONLY** (Node imports; never client-side). `readCatalog()` = memoized `static/data/catalog.json` reads — always use it for catalog data. `readNews()` = parse `content/news/*.md`, loud-fail on unknown slugs.
+- `src/routes/compilations/` — first-class comp/split pages (`[compSlug]` release + `[compSlug]/[trackSlug]` track). Comp/split URLs are artist-anonymous (`/compilations/{slug}[/{trackSlug}]`); own releases stay `/artists/…`. Raw path builders live in `src/lib/helpers/paths.ts` (`trackPath` / `releasePath` / `albumPath`; zip links in `downloads.ts`) — pages wrap them in `resolve()` / `asset()`. Artist pages list first-class releases under a separate "Appears on" section driven by `appearsOn`.
 - `packages/data-validator` — walks `static/audio/` (`*.mp3` case-insensitive; `_RETIRED/`/`_DAMAGED/` skipped), ffmpeg decode gate, `findUnaccountedAudio()` completeness sweep (unaccounted audio-shaped file = fatal).
-- `packages/data-generator` — depends on validator (validator never imports generator). `DataGenerator.create()` validates-or-throws; `run()` writes `static/data/*.json` (catalog, tracks, search-index, track-metadata, recommendations) + `.audio-manifest.json` (stat-only freshness snapshot; pruned from build, never ships). Missing manifest reads as drift (fresh checkouts self-heal with a full generate).
+- `packages/data-generator` — depends on validator (validator never imports generator). `DataGenerator.create()` validates-or-throws; `run()` writes `static/data/*.json` (catalog, tracks, search-index, track-metadata, recommendations) + `.audio-manifest.json` (stat-only freshness snapshot; pruned from build, never ships). Missing manifest reads as drift (fresh checkouts self-heal with a full generate). Catalog = `{artists, compilations}` (comp/split records carry full performer track lists); search-index = nested artist + first-class compilation nodes (comp entries carry `kind` + the comp-placement flag on performer tracks; the client reader tolerates the legacy flat shape until the version-keyed service-worker precache rotates).
 - `scripts/data/generate.ts` / `validate.ts` — thin CLI shims (READ_PATH/WRITE_PATH, instantiate, `run()`, `process.exit()`). generate takes `--if-stale` (Freshness gate: fresh → no-op, drifted → full generate); validate is a diagnostic, never chained into shipping. The expensive ffmpeg decode lives only in generate.
 - `scripts/lint/disable-gate.mjs` — suppression ratchet (BASELINE; see Suppression lanes). `scripts/lib/preflight.sh` = check + lint + suppression gate + knip + if-stale data gate. `scripts/lib/ship.sh` = build + 404 patch + prune (`_DAMAGED`, manifest) + rsync ×2. `deploy.sh` = preflight + ship (no git state). `release.sh` = gates (arg · clean tree ≠ CHANGELOG.md · CHANGELOG updated) + preflight + git chores + ship. A failed preflight leaves no git state behind.
 - `scripts/build/patch-404-fallback.mjs` — idempotent `build/404.html` title + `<noscript>` patch.
@@ -29,7 +30,7 @@ pnpm format  # prettier auto-fix
 - **Static-only**: no API routes needing a server; all pages prerendered; `trailingSlash = 'always'` (routes end with `/`).
 - **Svelte 5 runes**: `$state` / `$derived` / `$effect`, `$bindable` for two-way props; never legacy `$:` syntax.
 - **Player state**: Svelte context (`createContext` / `setPlayerContext` / `getPlayerContext`), `PlayerState` in `src/lib/context/player.ts`; never a global store.
-- Route params camelCase: `artistSlug`, `albumSlug`, `trackSlug`.
+- Route params camelCase: `artistSlug`, `albumSlug`, `compSlug`, `trackSlug`.
 - **Real data is law**: never hardcode counts, durations, or catalog slices; compute from the real catalog/news data.
 - **News posts**: follow the contract below; quote numeric-looking slugs in YAML.
 - PWA: the service worker must never intercept `/dl`.
@@ -81,18 +82,18 @@ pnpm format  # prettier auto-fix
 
 ## Album-zip sidecar (server/dl/)
 
-- `GET /dl/{artistSlug}/{albumSlug}/`: validates the pair against the deployed `data/catalog.json` → cache hit: `302` to `/dl/cache/…zip`; miss: ZipArchive (STORE), atomic rename, prune superseded, `302`.
-- Cache names embed a content version hash → new content = new URL (no stale browser/proxy caches).
-- **No user input reaches the filesystem**: GET params only select an album; every path comes from `catalog.json`, re-validated server-side.
+- `GET /dl/{artistSlug}/{albumSlug}/` (?a=&b=) and `GET /dl/{compSlug}/` (?c=): validates the selection against the deployed `data/catalog.json` (shape `{artists, compilations}`; comp/split releases only under `compilations`) → cache hit: `302` to `/dl/cache/…zip`; miss: ZipArchive (STORE), atomic rename, prune superseded, `302`.
+- Cache names: `{artistSlug}--{albumSlug}--{vhash}.zip` for own albums, `c--{compSlug}--{vhash}.zip` for comp/splits — the content version hash means new content = new URL (no stale browser/proxy caches). Prune is per-prefix; artist-qualified comp zips from the old model survive in prod cache/ as orphans (safe to `rm` by hand).
+- **No user input reaches the filesystem**: GET params only select a release; every path comes from `catalog.json`, re-validated server-side.
 - `ship.sh` rsyncs `server/dl/` excluding `cache/`; the site rsync `--exclude '/dl/'` so the sidecar + generated zips survive `--delete`.
-- Frontend links: `albumZipPath()` in `src/lib/helpers/downloads.ts` (browser-safe) wrapped in `asset()`. Downloads 404 on local dev/preview by design.
+- Frontend links: `albumZipPath()` / `compilationZipPath()` in `src/lib/helpers/downloads.ts` (browser-safe) wrapped in `asset()`. Downloads 404 on local dev/preview by design.
 
 ## News pipeline (content/news/)
 
-- `content/news/YYYY-MM-DD-<slug>.md` — filename is both the date and the permalink. Frontmatter: `title` (required), optional `music`: `[{ artist, albums? }]`.
+- `content/news/YYYY-MM-DD-<slug>.md` — filename is both the date and the permalink. Frontmatter: `title` (required), optional `music`: `[{ artist, albums? }]` — `albums` slugs may name the artist's own albums or (release fallback) any first-class comp/split release.
 - `music` entries render on the homepage "Recently added" list (dedupe keeps the newest mention).
 - **Strict frontmatter**: unknown keys rejected; quote numeric-looking slugs (`albums: ['060503']`) or YAML strips the leading zero.
-- `readNews()` resolves every `music` slug + hand-typed `/artists/…` prose links against `catalog.json` at build time; unknown slug = loud build failure.
+- `readNews()` resolves every `music` slug + hand-typed `/artists/…` and `/compilations/…` prose links against `catalog.json` at build time; unknown slug = loud build failure. Comp/split mentions render linking the first-class release at `/compilations/`.
 - `RECENT_POST_CAP` (news.ts) caps the homepage teaser; `/news/feed.xml/` is an RSS 2.0 feed of every post.
 
 ## Human-only lanes — never do these
