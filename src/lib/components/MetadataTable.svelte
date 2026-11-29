@@ -3,8 +3,10 @@
 	import type { PrunedMetadata } from '@fauxfetus/data-generator';
 
 	/** Catalog routes behind the Tags group's linked rows (same shapes the
-	 *  breadcrumb items use). */
-	type CatalogPath = `artists/${string}` | `artists/${string}/${string}`;
+	 *  breadcrumb items use). Artist always resolves the performer's own
+	 *  page; Album is placement-aware: the release page the track lives on
+	 *  (artist album, or the shared comp/split page). */
+	type CatalogPath = `artists/${string}/${string}` | `compilations/${string}` | `artists/${string}`;
 
 	interface TagRow {
 		label: string;

@@ -1,0 +1,101 @@
+<script lang="ts">
+	import { asset } from '$app/paths';
+	import type { PageData } from './$types';
+	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
+	import TrackList from '#lib/components/TrackList.svelte';
+	import RelatedArtistList from '#lib/components/RelatedArtistList.svelte';
+	import {
+		canonicalUrl,
+		jsonLdBreadcrumb,
+		jsonLdMusicCompilation,
+		jsonLdScript,
+		ogMeta
+	} from '#lib/helpers/seo.js';
+	import JsonLd from '#lib/components/JsonLd.svelte';
+	import { compilationZipPath } from '#lib/helpers/downloads.js';
+
+	let { data }: { data: PageData } = $props();
+
+	const formatCount = (value: number): string => value.toLocaleString('en-US');
+
+	// Everything below derives from `data` (never plain const) so SvelteKit
+	// navigation reuse can't serve one compilation's crumbs/SEO forever.
+	const kindLabel = $derived(data.compilation.kind === 'split' ? 'split release' : 'compilation');
+	const zipPath = $derived(compilationZipPath(data.compilation.slug));
+	const breadcrumbItems = $derived([
+		{ href: '/' as const, name: 'Home' },
+		{ href: '/compilations' as const, name: 'Compilations' },
+		{ name: data.compilation.name }
+	]);
+
+	const pageUrl = $derived(canonicalUrl(`compilations/${data.compilation.slug}/`));
+	const pageTitle = $derived(`${data.compilation.name} - Faux Fetus`);
+	const pageDescription = $derived(
+		`Listen to the ${kindLabel} ${data.compilation.name} — ${data.compilation.artists.length} artists, ${data.compilation.tracks.length} tracks — on Faux Fetus.`
+	);
+	const ogTags = $derived(
+		ogMeta({
+			description: pageDescription,
+			title: pageTitle,
+			url: pageUrl
+		})
+	);
+	const compilationLd = $derived(
+		jsonLdMusicCompilation({
+			artists: data.compilation.artists,
+			name: data.compilation.name,
+			slug: data.compilation.slug,
+			tracks: data.compilation.tracks
+		})
+	);
+	const breadcrumbLd = $derived(jsonLdBreadcrumb(breadcrumbItems));
+</script>
+
+<svelte:head>
+	<title>{pageTitle}</title>
+	<meta name="description" content={pageDescription} />
+	<link href={pageUrl} rel="canonical" />
+	{#each Object.entries(ogTags) as [property, content] (property)}
+		<meta {content} {property} />
+	{/each}
+</svelte:head>
+
+<JsonLd html={jsonLdScript(compilationLd)} />
+<JsonLd html={jsonLdScript(breadcrumbLd)} />
+
+<Breadcrumb items={breadcrumbItems} />
+
+<div class="mast">
+	<h1>{data.compilation.name}</h1>
+	<p class="byline">
+		<span class="who">
+			a {kindLabel} with <b class="tnum">{formatCount(data.compilation.artists.length)}</b>
+			{data.compilation.artists.length === 1 ? 'artist' : 'artists'}
+		</span>
+		<!-- rel="external" is load-bearing: the dl/ sidecar is server-only PHP
+			at fauxfetus.net/dl/ (404s during prerender); SvelteKit's crawler
+			skips rel="external" links, silencing the [404] GET build spam. -->
+		<a
+			class="dl"
+			download
+			href={asset(zipPath as Parameters<typeof asset>[0])}
+			rel="nofollow external"
+		>
+			download zip ↓
+		</a>
+	</p>
+</div>
+
+<TrackList tracks={data.compilation.tracks} />
+
+<section class="afterthought" aria-labelledby="h-on-this">
+	<h2 id="h-on-this" class="cap dim">Artists on this release</h2>
+	<RelatedArtistList artists={data.compilation.artists} />
+</section>
+
+<style>
+	/* the performers roll call tucks in like the artist page's related line */
+	.afterthought {
+		margin-top: 3.2rem;
+	}
+</style>
