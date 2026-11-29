@@ -5,10 +5,27 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import svelte from 'eslint-plugin-svelte';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-eslint';
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
+
+// svelte/no-unused-class-name can only see styles inside the component's own
+// <style> block, but the design system deliberately keeps some class voices
+// global (`.cap`, `.tnum`, `.vh`, the ledger grammar in app.css). Deriving
+// the allowlist from app.css itself at config-load time — one read per ESLint
+// run — means the gate can never drift from its source of truth: a class
+// leaves app.css and it stops being blanket-allowed the next lint.
+function globalClassAllowlist() {
+	const css = readFileSync(new URL('./src/app.css', import.meta.url), 'utf8');
+	const names = [...css.matchAll(/\.([A-Za-z][\w-]*)/g)].map((match) => match[1] ?? '').sort();
+	// The plugin parses allowlist entries wrapped in `/…/` as a regex and a
+	// bare string as a literal class name — it must stay a regex to match
+	// the whole generated list.
+	const pattern = `^(${names.join('|')})$`;
+	return `/${pattern}/`;
+}
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
@@ -102,6 +119,83 @@ export default defineConfig(
 		rules: {
 			'perfectionist/sort-exports': ['error', { order: 'asc', type: 'alphabetical' }],
 			'perfectionist/sort-objects': ['error', { order: 'asc', type: 'alphabetical' }]
+		}
+	},
+	// Svelte maximalism (stage-S of the lint-maximalism rollout; research:
+	// ~/Documents/Research/svelte-linting-llm-era-research.md). Three tiers:
+	// compiler surface (`valid-compile` promotes every Svelte compiler
+	// warning — all 44 a11y codes plus the reactive/SSR correctness set —
+	// to a lint error, so vite-build warnings can no longer scroll past);
+	// framework contracts (SSR-safe globals, Kit/event naming, doctrine
+	// locks like block-lang); review economics (attribute order, block
+	// caps, dead classes). Numbers from the 2026-11-29 trial against this
+	// corpus are noted per rule: 19 of the 21 rules had zero findings on
+	// adoption (pure lock-in); the non-zero ones were fixed or capped
+	// before enforcement landed.
+	{
+		files: ['**/*.svelte'],
+		rules: {
+			'svelte/block-lang': [
+				// Mothwing doctrine as a gate: TypeScript components, plain
+				// CSS — a `lang` ever reaching a block fails here, not in review.
+				'error',
+				{ script: 'ts', style: null }
+			],
+			'svelte/button-has-type': 'error',
+			// Cap each block, not the file: core max-lines penalizes `.svelte`
+			// CSS, which is why stage 2 exempted Svelte from caps. Skipping
+			// blanks/comments measures real code: the Player (the one
+			// deliberately-large component) measures 388 script lines this
+			// way, so the cap binds future Player-scale giants without any
+			// suppression for the existing one.
+			'svelte/max-lines-per-block': [
+				'error',
+				{
+					script: 400,
+					skipBlankLines: true,
+					skipComments: true,
+					style: 400,
+					template: 200
+				}
+			],
+			'svelte/no-add-event-listener': 'error',
+			// `{const}` replaced `{@const}`; `{const}` compiles on svelte 5.59.
+			'svelte/no-at-const-tags': 'error',
+			'svelte/no-at-debug-tags': 'error',
+			'svelte/no-bind-value-on-checkable-inputs': 'error',
+			'svelte/no-conflicting-module-names': 'error',
+			'svelte/no-inline-styles': 'error',
+			'svelte/no-inspect': 'error',
+			'svelte/no-nested-style-tag': 'error',
+			'svelte/no-target-blank': 'error',
+			// This site is 100% prerendered: a top-level browser global breaks
+			// the build, so it fails at the edit instead (understands $app/env
+			// `browser` and `typeof` guards).
+			'svelte/no-top-level-browser-globals': 'error',
+			'svelte/no-unused-class-name': [
+				// Dead-class detector for the one boundary knip can't see. The
+				// allowlist (below) covers classes whose styles live in the
+				// global design layer; everything else must style itself in
+				// the component's own <style> block.
+				'error',
+				{
+					allowedClassNames: [globalClassAllowlist()]
+				}
+			],
+			'svelte/prefer-attribute-interpolation': 'error',
+			'svelte/prefer-const': 'error',
+			// Svelte 5 callback-props naming, typed: void-returning function
+			// props must read as events (`on*`); value-returning props are
+			// exempt by the rule's type inspection.
+			'svelte/require-event-prefix': 'error',
+			'svelte/require-optimized-style-attribute': 'error',
+			// Everything the Svelte compiler warns about is an error here.
+			// No `warningFilter`/`onwarn` exclusions on purpose: suppressing a
+			// code from this lane would take either a `svelte-ignore` comment
+			// (counted by the suppression ratchet) or a lint-config edit (the
+			// documented user-approval lane).
+			'svelte/valid-compile': ['error', { ignoreWarnings: false }],
+			'svelte/valid-style-parse': 'error'
 		}
 	},
 	// Type-aware linting for every TS-bearing file: `projectService` walks

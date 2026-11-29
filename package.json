@@ -11,7 +11,7 @@
 		"build": "vite build && node scripts/build/patch-404-fallback.mjs",
 		"preview": "vite build && node scripts/build/patch-404-fallback.mjs && vite preview",
 		"prepare": "svelte-kit sync || echo ''",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && pnpm check:tsc",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && pnpm check:tsc",
 		"check:tsc": "tsc -p scripts --noEmit && tsc -p packages/data-generator --noEmit && tsc -p packages/data-validator --noEmit",
 		"check:watch": "svelte-kit sync && tsc -p src/service-worker --noEmit && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",

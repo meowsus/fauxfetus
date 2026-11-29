@@ -10,23 +10,32 @@
 //   the win in.
 //
 // Usage itself is policed by ESLint: ban-ts-comment (no ts-ignore/ts-nocheck,
-// expect-error needs a 20+ char description) and
-// reportUnusedDisableDirectives: 'error' so stale directives fail lint.
+// expect-error needs a 20+ char description), reportUnusedDisableDirectives:
+// 'error', and svelte/no-unused-svelte-ignore for in-template suppressions.
 // This gate is the count ratchet on top, per the research finding that
-// comment suppressions are the agent's favorite escape hatch
-// (typescript-linting-llm-era-research.md, Layer D).
+// comment suppressions are the agent's favorite escape hatch (both companion
+// research docs, Layer D). Three lanes are counted: eslint-disable directives,
+// error-expectation comments, and svelte-ignore comments. The svelte-ignore
+// lane is load-bearing since svelte/valid-compile promotes compiler warnings
+// into lint errors and a `<!-- svelte-ignore a11y_* -->` is the in-template
+// way to silence them.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 
 // One line per directive; the path/count tally is printed for eyeballing.
-// Current four, all documented in AGENTS.md "Suppression lanes":
+// Current five, all documented in AGENTS.md "Suppression lanes":
 //   src/app.d.ts                            1  file-scoped no-explicit-any
 //   src/lib/components/JsonLd.svelte         1  svelte/no-at-html-tags
 //   src/routes/news/[slug]/+page.svelte      1  svelte/no-at-html-tags
 //   src/routes/+layout.svelte                1  no-unsafe-call, parser bug
-const BASELINE = 4;
+//   src/lib/components/Player/index.svelte   1  no-inline-styles range on
+//                                               the player <aside> (the --p
+//                                               progress variable); the
+//                                               matching eslint-enable line
+//                                               is scope, not suppression
+const BASELINE = 5;
 
 // A suppression line: a comment marker, then the directive token. Matches
 // both the line-leading form (`// eslint-disable-next-line no-x`) and the
@@ -43,6 +52,15 @@ const DIRECTIVE =
 // against the same budget: a type-suppression escape hatch must be as
 // visible as an eslint-disable one.
 const TS_EXPECT_ERROR = /(?:^|\s)(?:\/\/|\/\*|<!--|\*)\s*@ts-expect-error(?:\s|--|$)/;
+
+// `<!-- svelte-ignore code -->` suppresses the Svelte compiler warning that
+// immediately follows — which since svelte/valid-compile is a lint finding.
+// Same rule as above: the marker next to the token counts; prose naming the
+// mechanism without the marker-adjacent token doesn't. Matches the code list
+// form (`svelte-ignore a11y_missing_attribute, a11y_misplaced_scope`) and a
+// bare `svelte-ignore*` wildcard.
+const SVELTE_IGNORE =
+	/(?:^|\s)(?:\/\/|\/\*|<!--|\*)\s(?:\{@\w+\s+)?svelte-ignore(?:\s[a-z0-9_,-]+|\*)?(?:\s|--|$)/;
 
 // Code-bearing files that ESLint actually lints (node_modules never appears
 // in git listing; AGENTS docs are prose). Bare `js` keeps the
@@ -82,7 +100,9 @@ function countDirectives() {
 		const text = readFileSync(file, 'utf8');
 		const count = text
 			.split('\n')
-			.filter((line) => DIRECTIVE.test(line) || TS_EXPECT_ERROR.test(line)).length;
+			.filter(
+				(line) => DIRECTIVE.test(line) || TS_EXPECT_ERROR.test(line) || SVELTE_IGNORE.test(line)
+			).length;
 		if (count > 0) rows.push({ count, file });
 	}
 	return rows;

@@ -601,6 +601,7 @@
 
 {#if currentTrack}
 	<div class="dock">
+		<!-- eslint-disable svelte/no-inline-styles -- the live progress percentage feeds the gradient via the custom property; the style: directive and setProperty are also flagged, and typed attr() isn't shipped across browsers -->
 		<aside
 			bind:this={plateEl}
 			style="--p: {progress}%"
@@ -765,6 +766,7 @@
 				</div>
 			</div>
 		</aside>
+		<!-- eslint-enable svelte/no-inline-styles -->
 	</div>
 {/if}
 
