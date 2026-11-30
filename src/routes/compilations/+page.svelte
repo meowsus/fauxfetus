@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
+	import { SvelteMap } from 'svelte/reactivity';
 	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
 	import {
 		canonicalUrl,
@@ -17,6 +18,33 @@
 
 	/** Thousands separators so counts read with digit grouping: 3,532 — not 3532. */
 	const formatCount = (value: number): string => value.toLocaleString('en-US');
+
+	/** Letter bin = first character of the name, with “The” prefixes ignored —
+	 *  'The Cold Lamper / J. Mono Split' files under C. catalog.json ships
+	 *  compilations pre-sorted on this same stripped key (CatalogBuilder), so
+	 *  insertion order keeps every bin alphabetical with “The …” names in
+	 *  their stripped position. Non A–Z bucket under '#'. */
+	const letterFor = (name: string): string => {
+		const first = name
+			.replace(/^the\s+/i, '')
+			.charAt(0)
+			.toUpperCase();
+		return /[A-Z]/.test(first) ? first : '#';
+	};
+
+	const anchorFor = (letter: string): string =>
+		letter === '#' ? 'compilations-other' : `compilations-${letter.toLowerCase()}`;
+
+	const groups = $derived.by(() => {
+		const map = new SvelteMap<string, typeof data.compilations>();
+		for (const release of data.compilations) {
+			const letter = letterFor(release.name);
+			const bucket = map.get(letter) ?? [];
+			bucket.push(release);
+			map.set(letter, bucket);
+		}
+		return [...map.entries()];
+	});
 
 	const pageUrl = canonicalUrl('/compilations/');
 	const pageTitle = 'Compilations';
@@ -52,41 +80,22 @@
 	</p>
 </div>
 
-<ol class="releases">
-	{#each data.compilations as release (release.slug)}
+<ol class="letters">
+	{#each groups as [letter, group] (letter)}
 		<li>
-			<a href={resolve(`compilations/${release.slug}`)}>{release.name}</a>
-			<span class="facts tnum dim">
-				<span class="cap">{release.kind}</span>
-				{release.artistCount}
-				{release.artistCount === 1 ? 'artist' : 'artists'} ·
-				{release.trackCount}
-				{release.trackCount === 1 ? 'track' : 'tracks'}
-			</span>
+			<h2 id={anchorFor(letter)} class="cap dim tnum">{letter}</h2>
+			<ul class="names">
+				{#each group as release (release.slug)}
+					<li>
+						<a href={resolve(`compilations/${release.slug}`)}>{release.name}</a>
+						<span class="facts dim tnum">
+							<span class="cap">{release.kind}</span>
+							{release.trackCount}
+							{release.trackCount === 1 ? 'track' : 'tracks'}
+						</span>
+					</li>
+				{/each}
+			</ul>
 		</li>
 	{/each}
 </ol>
-
-<style>
-	ol.releases {
-		list-style: none;
-		padding: 0;
-	}
-
-	ol.releases li {
-		display: flex;
-		align-items: baseline;
-		flex-wrap: wrap;
-		column-gap: 0.75rem;
-	}
-
-	ol.releases li + li {
-		margin-top: 0.4rem;
-	}
-
-	/* the kind voice (compilation|split) stays metadata-quiet; the row is
-	   led by the release name link */
-	ol.releases .facts {
-		font-size: 0.85rem;
-	}
-</style>

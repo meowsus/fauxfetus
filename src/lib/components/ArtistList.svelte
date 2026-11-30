@@ -53,25 +53,3 @@
 		</li>
 	{/each}
 </ol>
-
-<style>
-	/* letters take the ledger waypoint color on the roster */
-	ol.letters h2 {
-		color: var(--violet);
-		font-size: 0.8rem;
-		letter-spacing: 0.14em;
-	}
-
-	/* name + trailing album count share one baseline */
-	ul.names li {
-		display: flex;
-		align-items: baseline;
-		gap: 0.75rem;
-	}
-
-	ul.names .count {
-		font-size: 0.7rem;
-		opacity: 0.72;
-		white-space: nowrap;
-	}
-</style>

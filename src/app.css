@@ -641,6 +641,33 @@ ul.names a:hover {
 	box-decoration-break: clone;
 }
 
+/* letters take the ledger waypoint color, rows share one baseline with
+   their trailing facts — voices shared by the artists + compilations
+   archives */
+ol.letters h2 {
+	color: var(--violet);
+	font-size: 0.8rem;
+	letter-spacing: 0.14em;
+}
+
+ul.names li {
+	display: flex;
+	align-items: baseline;
+	gap: 0.75rem;
+}
+
+ul.names .count {
+	font-size: 0.7rem;
+	opacity: 0.72;
+	white-space: nowrap;
+}
+
+ul.names .facts {
+	font-size: 0.75rem;
+	opacity: 0.72;
+	white-space: nowrap;
+}
+
 ul.names li + li {
 	margin-top: 0.8rem;
 }
