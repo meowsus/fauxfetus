@@ -2,7 +2,6 @@
 	import type { PageData } from './$types';
 	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
 	import AlbumList from '#lib/components/AlbumList.svelte';
-	import ReleaseList from '#lib/components/ReleaseList.svelte';
 	import RelatedArtistList from '#lib/components/RelatedArtistList.svelte';
 	import {
 		canonicalUrl,
@@ -99,9 +98,9 @@
 </section>
 
 {#if data.artist.appearsOn.length > 0}
-	<section class="afterthought" aria-labelledby="h-appears">
-		<h2 id="h-appears" class="cap dim">Appears on</h2>
-		<ReleaseList releases={data.artist.appearsOn} />
+	<section aria-labelledby="h-comps">
+		<h2 id="h-comps" class="lbl">Compilations</h2>
+		<AlbumList albums={data.artist.appearsOn} />
 	</section>
 {/if}
 
@@ -118,7 +117,7 @@
 	}
 
 	/* the related line is an afterthought: it tucks in sooner than the
-	   album ledger, and its label wears the metadata voice, not the .lbl */
+	   ledgers, and its label wears the metadata voice, not the .lbl */
 	.afterthought {
 		margin-top: 3.2rem;
 	}

@@ -41,7 +41,6 @@ export const load: PageServerLoad = async ({ params }) => {
 			return {
 				kind: listing.kind,
 				name: listing.name,
-				performerNames: (release?.artists ?? []).map((performer) => performer.name),
 				slug: listing.slug,
 				trackCount: release?.tracks.length ?? 0
 			};
