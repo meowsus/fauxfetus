@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { asset } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import type { PageData } from './$types';
 	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
 	import TrackList from '#lib/components/TrackList.svelte';
@@ -69,8 +69,21 @@
 	<h1>{data.compilation.name}</h1>
 	<p class="byline">
 		<span class="who">
-			a {kindLabel} with <b class="tnum">{formatCount(data.compilation.artists.length)}</b>
-			{data.compilation.artists.length === 1 ? 'artist' : 'artists'}
+			{#if data.compilation.kind === 'split'}
+				<!-- splits name their performers inline: "a split release between
+			   X & Y" — the roll call below would repeat them needlessly -->
+				a split release between
+				{#each data.compilation.artists as artist, i (artist.slug)}
+					{#if i > 0}{i === data.compilation.artists.length - 1 ? ' & ' : ', '}{/if}<a
+						href={resolve(`artists/${artist.slug}`)}
+					>
+						{artist.name}
+					</a>
+				{/each}
+			{:else}
+				a {kindLabel} with <b class="tnum">{formatCount(data.compilation.artists.length)}</b>
+				{data.compilation.artists.length === 1 ? 'artist' : 'artists'}
+			{/if}
 		</span>
 		<!-- rel="external" is load-bearing: the dl/ sidecar is server-only PHP
 			at fauxfetus.net/dl/ (404s during prerender); SvelteKit's crawler
@@ -88,13 +101,16 @@
 
 <TrackList tracks={data.compilation.tracks} />
 
-<section class="afterthought" aria-labelledby="h-on-this">
-	<h2 id="h-on-this" class="cap dim">Artists on this release</h2>
-	<RelatedArtistList artists={data.compilation.artists} />
-</section>
+{#if data.compilation.kind !== 'split'}
+	<section class="afterthought" aria-labelledby="h-on-this">
+		<h2 id="h-on-this" class="cap dim">Artists on this release</h2>
+		<RelatedArtistList artists={data.compilation.artists} />
+	</section>
+{/if}
 
 <style>
-	/* the performers roll call tucks in like the artist page's related line */
+	/* the compilation performers roll call tucks in like the artist page's
+   related line; splits skip it — their performers are named up top */
 	.afterthought {
 		margin-top: 3.2rem;
 	}
