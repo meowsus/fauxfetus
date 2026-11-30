@@ -21,6 +21,14 @@ export const load: PageServerLoad = async ({ params }) => {
 		throw error(404, 'Artist not found');
 	}
 
+	// Resolve recommended slugs to display names. Drop any that aren't in
+	// the catalog (defensive — recommendations.json could in theory name
+	// a stale slug after a rename).
+	const releaseBySlug = new Map(catalog.compilations.map((release) => [release.slug, release]));
+	const infoBySlug = new Map(
+		catalog.artists.map((a) => [a.slug, { albumCount: a.albums.length, name: a.name }])
+	);
+
 	const artist = {
 		albums: fullArtist.albums.map((album) => ({
 			artistSlug: album.artistSlug,
@@ -42,13 +50,6 @@ export const load: PageServerLoad = async ({ params }) => {
 		slug: fullArtist.slug
 	};
 
-	// Resolve recommended slugs to display names. Drop any that aren't in
-	// the catalog (defensive — recommendations.json could in theory name
-	// a stale slug after a rename).
-	const releaseBySlug = new Map(catalog.compilations.map((release) => [release.slug, release]));
-	const infoBySlug = new Map(
-		catalog.artists.map((a) => [a.slug, { albumCount: a.albums.length, name: a.name }])
-	);
 	const recommendedArtists = (recommendations[artistSlug] ?? [])
 		.map((slug) => {
 			const info = infoBySlug.get(slug);

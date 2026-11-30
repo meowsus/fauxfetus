@@ -63,7 +63,7 @@ export function trackPath(track: TrackPlacement): CatalogHref {
 
 /** Release row for catalog/news view-models: an own album (kind absent) or
  * a first-class comp/split (kind set). */
-export interface ReleaseRow {
+interface ReleaseRow {
 	/** Announcing/own artist — used by album placement only. */
 	artistSlug: string;
 	releaseSlug: string;

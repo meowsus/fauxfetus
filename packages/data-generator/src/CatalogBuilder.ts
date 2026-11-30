@@ -15,23 +15,15 @@ export type MetadataDictionary = Record<
 
 export const createSlug = (str: string) => slugify(str, { lower: true, strict: true });
 
-/**
- * APEv2 tag block accessor. `ValidMetadataSchema` requires APEv2 tags on
- * every ingested file, so on post-validation metadata the `?? []` never
- * fires — it only satisfies the Record type under
- * `noUncheckedIndexedAccess`.
- */
+/** APEv2 block accessor. `ValidMetadataSchema` requires APEv2 tags on every
+ * ingested file, so `?? []` only satisfies the Record type under
+ * `noUncheckedIndexedAccess`. */
 export const apev2Tags = (metadata: IAudioMetadata) => metadata.native['APEv2'] ?? [];
 
-/**
- * Look up an APEv2 tag value in a metadata block.
- *
- * Throws if the tag is missing or its value isn't a string. This is treated
- * as an *invariant* by the rest of this module: the validator's
- * `validateApeTags` check has already guaranteed the tag exists and is a
- * string before we get here, so any throw is a real bug (validation
- * regressed or was bypassed), not a user-facing validation error.
- */
+/** APEv2 tag lookup; throws on a missing tag or non-string value. A throw
+ * here is an invariant failure — the validator already guaranteed the tag
+ * exists as a string, so the error means validation regressed or was
+ * bypassed, not a user-facing validation error. */
 export const findAPEv2TagValue = (metadata: IAudioMetadata, tagId: ApeTag): string => {
 	const tag = apev2Tags(metadata).find((tag) => tag.id === (tagId as string));
 
@@ -100,20 +92,15 @@ function auditCompilationFiles(tuples: PathMetadataTuple[], releaseName: string)
 /** `_COMPS` → `compilation`, `_SPLITS` → `split`; anything else (a file
  * outside the comp trees, or a release straddling both) throws. */
 function compilationKind(kindDirs: Set<string>, releaseName: string): CompilationKind {
-	if (kindDirs.has('_COMPS')) {
-		if (kindDirs.has('_SPLITS')) {
-			throw new Error(
-				`Compilation '${releaseName}' spans _COMPS and _SPLITS — every file of a release must live in one tree.`
-			);
-		}
-		if (kindDirs.size === 1) return 'compilation';
-	} else if (kindDirs.has('_SPLITS')) {
-		if (kindDirs.size === 1) return 'split';
+	if (kindDirs.has('_COMPS') && kindDirs.has('_SPLITS')) {
+		throw new Error(`Compilation '${releaseName}' spans both _COMPS and _SPLITS.`);
+	}
+	if (kindDirs.size === 1) {
+		if (kindDirs.has('_COMPS')) return 'compilation';
+		if (kindDirs.has('_SPLITS')) return 'split';
 	}
 
-	throw new Error(
-		`Compilation '${releaseName}' has files outside _COMPS/_SPLITS (${[...kindDirs].join(', ')}).`
-	);
+	throw new Error(`Compilation '${releaseName}' has files outside _COMPS/_SPLITS.`);
 }
 
 interface SlugAllocation {
@@ -129,21 +116,18 @@ function reserveCompilationSlug(
 	allocation: SlugAllocation
 ): void {
 	if (slug === 'cache') {
-		throw new Error(
-			`Compilation slug '${slug}' collides with the zip sidecar's reserved cache name (release '${releaseName}').`
-		);
+		throw new Error(`Slug '${slug}' collides with the reserved 'cache' name ('${releaseName}').`);
 	}
 	if (allocation.claim.has(slug)) {
 		throw new Error(
-			`Compilation slug collision: '${slug}' already used by release '${allocation.claim.get(slug)}' (also '${releaseName}').`
+			`Slug '${slug}' taken by '${allocation.claim.get(slug)}' (also '${releaseName}').`
 		);
 	}
 	allocation.claim.set(slug, releaseName);
 }
 
-/** Build the release tracklist: true performer per track, sorted by
- * number, with a loud duplicate-slug guard (comp track pages are
- * `/compilations/{comp}/{track}` — titles must be distinct). */
+/** Release tracklist: true performer per track, sorted by number, with a
+ * loud duplicate-slug guard (comp track pages need distinct titles). */
 function buildCompilationTracks(tuples: PathMetadataTuple[], releaseName: string): Track[] {
 	const tracks = tuples.map(([audioUrl, metadata]) => metadataToTrack(audioUrl, metadata, true));
 
@@ -168,14 +152,9 @@ function buildCompilationTracks(tuples: PathMetadataTuple[], releaseName: string
 	return tracks;
 }
 
-/**
- * Build first-class compilation/split releases from the comp-flagged
- * audio tuples (files ingested from `_COMPS/` and `_SPLITS/`).
- *
- * Grouping key is the globally-unique COMPILATION tag (the release
- * name). One record per release — no per-artist copies; track slugs
- * must be unique within a release.
- */
+/** Build first-class compilation/split releases from the comp-flagged
+ * audio tuples (`_COMPS/`, `_SPLITS/`): one record per globally-unique
+ * COMPILATION tag; track slugs must be unique within a release. */
 export function buildCompilations(compilationsTuples: PathMetadataTuple[]): Compilation[] {
 	const tuplesByCompilationName: Record<string, PathMetadataTuple[]> = {};
 
@@ -198,12 +177,10 @@ export function buildCompilations(compilationsTuples: PathMetadataTuple[]): Comp
 
 		reserveCompilationSlug(slug, releaseName, allocation);
 
-		// performers: distinct ARTIST tag values, sorted The-stripped
+		// performers: distinct ARTIST tags, sorted The-stripped
 		const artistNames = [
 			...new Set(tuples.map((tuple) => findAPEv2TagValue(tuple[1], ApeTag.Artist)))
-		];
-
-		artistNames.sort(theStrippedCompare);
+		].sort(theStrippedCompare);
 
 		compilations.push({
 			slug,
@@ -220,9 +197,8 @@ export function buildCompilations(compilationsTuples: PathMetadataTuple[]): Comp
 	return compilations;
 }
 
-/** One copy of the comp-only artist merge: artists who perform on
- * compilations but have no own-album dict entries get a stub Artist so
- * their page survives off `appearsOn` alone. Mutates `artists`. */
+/** Comp-only artists (performers with no own-album dict entries) get a
+ * stub Artist so their page survives off `appearsOn` alone. Mutates. */
 export function mergeCompilationArtists(artists: Artist[], compilations: Compilation[]): void {
 	const bySlug = new Map<string, Artist>();
 
@@ -249,7 +225,7 @@ export function mergeCompilationArtists(artists: Artist[], compilations: Compila
 }
 
 /** Populate every artist's `appearsOn` from the compilation list, sorted
- * The-stripped. Mutates `artists`. */
+ * The-stripped. Mutates. */
 export function assignAppearsOn(artists: Artist[], compilations: Compilation[]): void {
 	const bySlug = new Map<string, Artist>();
 
@@ -277,11 +253,8 @@ export function assignAppearsOn(artists: Artist[], compilations: Compilation[]):
 	}
 }
 
-/**
- * We build the catalog from the compiled metadata dictionary. Own albums
- * only — comp/split releases come from buildCompilations as first-class
- * records and are never duplicated into artist album lists.
- */
+/** Own albums only — comp/split releases come from buildCompilations as
+ * first-class records and are never duplicated into artist album lists. */
 export function buildCatalog(dictionary: MetadataDictionary): Artist[] {
 	const catalog: Artist[] = [];
 
@@ -330,32 +303,23 @@ function sortTracksByNumber(tracks: Track[]): void {
 }
 
 export function sortCatalog(catalog: Catalog): void {
-	// Sort artists by name
 	catalog.artists.sort((a, b) => theStrippedCompare(a.name, b.name));
 
 	for (const artist of catalog.artists) {
-		// Sort albums by name
 		artist.albums.sort((a, b) => theStrippedCompare(a.name, b.name));
 
 		for (const album of artist.albums) {
-			// Sort tracks by track number
 			sortTracksByNumber(album.tracks);
 		}
 	}
 
-	// Sort compilations by name so the index page keeps catalog order
+	// Index pages render in catalog order
 	catalog.compilations.sort((a, b) => theStrippedCompare(a.name, b.name));
 }
 
-/**
- * Strip the per-track `metadata` field from the catalog for
- * catalog.json. The catalog is read by every page server load function
- * (artists, [artistSlug], [artistSlug]/[albumSlug],
- * [artistSlug]/[albumSlug]/[trackSlug], compilations/*). None of them
- * read the per-track `metadata` field — that lives in `track-metadata.json`
- * and is only consulted by the track page. Stripping here drops
- * catalog.json from ~330 MB to ~1 MB.
- */
+/** Strip the per-track `metadata` field for catalog.json; that payload
+ * lives in track-metadata.json (only the track page consults it), and
+ * stripping drops catalog.json from ~330 MB to ~1 MB. */
 export function buildCatalogJson(catalog: Catalog): Catalog {
 	return {
 		artists: catalog.artists.map((artist) => ({
@@ -380,9 +344,8 @@ export function buildCatalogJson(catalog: Catalog): Catalog {
 	};
 }
 
-/** Single place for IAudioMetadata → Track. Lives beside the catalog
- * builders that feed it; imported by DataGenerator for the flat
- * tracks.json path too. */
+/** Single place for IAudioMetadata → Track; imported by DataGenerator for
+ * the flat tracks.json path too. */
 export function metadataToTrack(
 	audioUrl: string,
 	metadata: IAudioMetadata,
