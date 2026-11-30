@@ -10,16 +10,17 @@
  *                  /news/YYYY-MM-DD-<slug>/ (date keeps it collision-proof;
  *                  lexical sort = chronological)
  *     frontmatter: `title` (required); `music` (optional), a list of
- *                  `{ artist: <artistSlug>, albums?: [<albumSlug>] }`
+ *                  either `{ artist: <artistSlug>, albums?: [<albumSlug>] }`
+ *                  entries (bare artist = new-artist row; `albums` lists the
+ *                  artist's OWN albums only) or `{ releases: [<compSlug>] }`
+ *                  entries (standalone first-class split/compilation rows)
  *     body:        freeform markdown prose (the ramblings)
  *
  * Anything listed in `music` is "new that people should pay attention to":
- * a newly added artist, a new album, or a better-quality re-rip. Frontmatter
- * `albums` slugs resolve to the artist's own albums first, then fall back
- * to first-class comp/split releases of the same slug — those rows carry
- * `kind` and render at /compilations/ (the release is shared; the
- * mentioning artist still fronts the row). The homepage "Recently added"
- * list and each post's "Added to the catalog" section render from it. Every
+ * a newly added artist, a new album, a new split, or a new compilation.
+ * Release entries render artist-anonymous release-first rows (the release
+ * name is the callout, tagged with its kind, linking to /compilations/);
+ * own-album entries keep the artist-fronted "Artist — Album" shape. Every
  * slug is resolved against static/data/catalog.json at build time and the
  * build fails loudly on drift, so frontmatter-driven links cannot rot
  * silently. Hand-typed /artists/... and /compilations/... links inside post
@@ -40,7 +41,9 @@ import type {
 	NewsReleaseGroup,
 	NewsReleaseItem,
 	NewsTeaser,
-	PostMusicGroup
+	PostArtistGroup,
+	PostMusicEntry,
+	PostReleasesGroup
 } from './news-types.js';
 
 export type {
@@ -66,7 +69,7 @@ export async function readNews(): Promise<NewsPost[]> {
 		rawFiles.map(async (raw): Promise<NewsPost> => {
 			const music = raw.music
 				.map((entry, entryIndex) => resolveMusicGroup(entry, entryIndex, raw.file, index))
-				.filter((group): group is PostMusicGroup => group !== null);
+				.filter((group): group is PostMusicEntry => group !== null);
 
 			validateProseLinks(raw, index);
 
@@ -113,19 +116,19 @@ export async function readNewsPost(slug: string): Promise<NewsPost | undefined> 
  * Homepage "Recently added": announcements grouped for the nested list.
  * Each group is one news post's `music`-frontmatter mentions, newest post
  * first; posts whose items were all superseded elsewhere are skipped. Items
- * are deduped by artist (artist-level announcements) and by artist/album
- * pair; the first mention in newest-first order wins, so a re-rip keeps the
- * newer context and the older announcement's group omits it. A post entry
- * that lists `albums` yields one item per album; a bare artist entry yields
- * a single "new artist" item. The group date links to the post, since the
- * post is what owns each item's date.
+ * are deduped by artist (artist-level announcements), by artist/album pair,
+ * and by first-class release; the first mention in newest-first order wins,
+ * so a re-rip keeps the newer context and the older announcement's group
+ * omits it. A post entry that lists `albums` yields one item per album; a
+ * bare artist entry yields a single "new artist" item; a `releases` entry
+ * yields one artist-anonymous release row per first-class release. The
+ * group date links to the post, since the post is what owns each item's
+ * date.
  */
-/**
- * One music group from a post: bare-artist entries become one "new artist"
- * item, album entries become one release item per album (comp/split
- * mentions included, via their resolved `kind`), all deduped via `seen`.
- */
-function collectMusicItems(group: PostMusicGroup, seen: Set<string>): NewsReleaseItem[] {
+/** Artist-kind group: bare-artist entries become one "new artist" item,
+ * album entries one artist-fronted release item per own album, all deduped
+ * via `seen` (own albums only — release rows live in release entries). */
+function collectArtistItems(group: PostArtistGroup, seen: Set<string>): NewsReleaseItem[] {
 	const items: NewsReleaseItem[] = [];
 
 	if (group.albums.length === 0 && !seen.has(`artist:${group.artistSlug}`)) {
@@ -136,17 +139,13 @@ function collectMusicItems(group: PostMusicGroup, seen: Set<string>): NewsReleas
 		});
 	}
 	for (const album of group.albums) {
-		// Own albums and comp/splits are different releases even at the same
-		// slug path... but slugs are unique across both worlds, so the kind
-		// segment is informational; it keeps the key self-describing.
-		const key = `release:${album.kind ?? 'album'}:${group.artistSlug}/${album.slug}`;
+		const key = `release:album:${group.artistSlug}/${album.slug}`;
 
 		if (seen.has(key)) continue;
 		seen.add(key);
 		items.push({
 			artistName: group.artistName,
 			artistSlug: group.artistSlug,
-			...(album.kind !== undefined && { kind: album.kind }),
 			releaseName: album.name,
 			releaseSlug: album.slug,
 			trackCount: album.trackCount
@@ -154,6 +153,33 @@ function collectMusicItems(group: PostMusicGroup, seen: Set<string>): NewsReleas
 	}
 
 	return items;
+}
+
+/** Release-kind group: one artist-anonymous release row per first-class
+ * release, deduped by release kind/slug via `seen` (the release is the
+ * callout — no mentioning artist fronts it). */
+function collectReleaseItems(group: PostReleasesGroup, seen: Set<string>): NewsReleaseItem[] {
+	const items: NewsReleaseItem[] = [];
+
+	for (const release of group.releases) {
+		const key = `release:${release.kind}:${release.slug}`;
+
+		if (seen.has(key)) continue;
+		seen.add(key);
+		items.push({
+			kind: release.kind,
+			releaseName: release.name,
+			releaseSlug: release.slug,
+			trackCount: release.trackCount
+		});
+	}
+
+	return items;
+}
+
+/** One music group from a post: dispatch on the resolved entry kind. */
+function collectMusicItems(group: PostMusicEntry, seen: Set<string>): NewsReleaseItem[] {
+	return 'releases' in group ? collectReleaseItems(group, seen) : collectArtistItems(group, seen);
 }
 
 export function getRecentReleaseGroups(posts: NewsPostMetadata[]): NewsReleaseGroup[] {

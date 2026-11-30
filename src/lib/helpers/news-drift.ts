@@ -1,6 +1,14 @@
 import type { Catalog } from '@fauxfetus/data-generator';
 import type { RawNewsFile } from './news-parse.js';
-import type { NewsMusicEntry, PostMusicAlbum, PostMusicGroup } from './news-types.js';
+import type {
+	NewsArtistEntry,
+	NewsMusicEntry,
+	PostArtistGroup,
+	PostMusicAlbum,
+	PostMusicEntry,
+	PostReleaseRow,
+	PostReleasesGroup
+} from './news-types.js';
 
 const PROSE_CATALOG_LINK_RE = /\[[^\]]*\]\((\/(?:artists|compilations)\/[^)\s]+)\)/g;
 
@@ -13,8 +21,9 @@ export interface CatalogIndex {
 
 /**
  * Index the catalog for news resolution. Own albums index under their
- * `artist/album` path; comp/split releases index by slug so frontmatter
- * comp mentions (`albums: ['<compSlug>']`) resolve via release fallback.
+ * `artist/album` path (for prose-link checks and drift hints);
+ * comp/split releases index by slug so `releases` frontmatter entries
+ * resolve against them.
  */
 export function buildCatalogIndex(catalog: Catalog): CatalogIndex {
 	return {
@@ -32,18 +41,76 @@ export function buildCatalogIndex(catalog: Catalog): CatalogIndex {
 }
 
 /**
- * Resolve one frontmatter `music` entry. The artist must exist (own or
- * comp-only artist). Each `albums` slug resolves to the artist's own
- * album, falling back to a first-class comp/split release with that slug
- * — the mentioning artist is kept for the ledger row, but the release is
- * shared, so comp rows carry `kind` and render at /compilations/.
+ * Resolve one frontmatter `music` entry. Release entries resolve each
+ * slug against first-class releases only (unknown slug = loud drift
+ * error); artist entries resolve the artist plus their OWN albums —
+ * a first-class slug under `albums` is a loud drift error, since release
+ * mentions belong in `releases` entries (splits/comps stand alone).
  */
 export function resolveMusicGroup(
 	entry: NewsMusicEntry,
 	entryIndex: number,
 	rawFile: string,
 	index: CatalogIndex
-): PostMusicGroup | null {
+): PostMusicEntry | null {
+	return 'releases' in entry
+		? resolveReleasesGroup({ entryIndex, index, rawFile, slugs: entry.releases })
+		: resolveArtistGroup({ entry, entryIndex, index, rawFile });
+}
+
+/** Inputs for resolving one frontmatter `releases` entry. */
+interface ReleasesResolution {
+	entryIndex: number;
+	index: CatalogIndex;
+	rawFile: string;
+	slugs: string[];
+}
+
+/** Resolve one frontmatter `releases` entry: every slug must be a
+ * first-class split/compilation release; misses record index errors. */
+function resolveReleasesGroup({
+	entryIndex,
+	index,
+	rawFile,
+	slugs
+}: ReleasesResolution): PostReleasesGroup | null {
+	const releases = slugs
+		.map((slug): PostReleaseRow | null => {
+			const compilation = index.compilationBySlug.get(slug);
+			if (compilation !== undefined) {
+				return {
+					kind: compilation.kind,
+					name: compilation.name,
+					slug: compilation.slug,
+					trackCount: compilation.tracks.length
+				};
+			}
+			index.errors.push(
+				`${rawFile}: music[${entryIndex}]: no first-class release "${slug}" in catalog.json (releases entries are for splits and compilations only)`
+			);
+			return null;
+		})
+		.filter((release): release is PostReleaseRow => release !== null);
+
+	return { releases };
+}
+
+/** Inputs for resolving one frontmatter artist entry. */
+interface ArtistResolution {
+	entry: NewsArtistEntry;
+	entryIndex: number;
+	index: CatalogIndex;
+	rawFile: string;
+}
+
+/** Resolve one frontmatter artist entry: the artist must exist (own or
+ * comp-only artist); `albums` slugs must be the artist's own albums. */
+function resolveArtistGroup({
+	entry,
+	entryIndex,
+	index,
+	rawFile
+}: ArtistResolution): PostArtistGroup | null {
 	const artist = index.artistBySlug.get(entry.artist);
 	if (!artist) {
 		index.errors.push(
@@ -56,7 +123,7 @@ export function resolveMusicGroup(
 
 	const albums = (entry.albums ?? [])
 		.map((albumSlug): PostMusicAlbum | null =>
-			resolveMusicAlbum({ albumBySlug, albumSlug, entry, entryIndex, index, rawFile })
+			resolveOwnAlbum({ albumBySlug, albumSlug, entry, entryIndex, index, rawFile })
 		)
 		.filter((album): album is PostMusicAlbum => album !== null);
 
@@ -68,48 +135,37 @@ export function resolveMusicGroup(
 }
 
 /** Inputs for one frontmatter `albums` slug resolution. */
-interface MusicAlbumResolution {
-	albumSlug: string;
-	/** Own-album lookup for the mentioning artist. */
+interface OwnAlbumResolution {
 	albumBySlug: Map<string, Catalog['artists'][number]['albums'][number]>;
-	entry: NewsMusicEntry;
+	albumSlug: string;
+	entry: NewsArtistEntry;
 	entryIndex: number;
 	index: CatalogIndex;
 	rawFile: string;
 }
 
-/** Resolve one frontmatter `albums` slug per the release-fallback rules in
- * resolveMusicGroup; unknown slugs record an index error. */
-function resolveMusicAlbum({
+/** Resolve one frontmatter `albums` slug against the mentioning artist's
+ * own albums only; a miss records an index error (first-class releases
+ * live in `releases` entries, never under `albums`). */
+function resolveOwnAlbum({
 	albumBySlug,
 	albumSlug,
 	entry,
 	entryIndex,
 	index,
 	rawFile
-}: MusicAlbumResolution): PostMusicAlbum | null {
+}: OwnAlbumResolution): PostMusicAlbum | null {
 	const album = albumBySlug.get(albumSlug);
 
 	if (album !== undefined) {
 		return { name: album.name, slug: album.slug, trackCount: album.tracks.length };
 	}
 
-	const compilation = index.compilationBySlug.get(albumSlug);
-
-	if (compilation !== undefined) {
-		return {
-			kind: compilation.kind,
-			name: compilation.name,
-			slug: compilation.slug,
-			trackCount: compilation.tracks.length
-		};
-	}
-
 	const pathHint = index.albumNamesByPath.has(`${entry.artist}/${albumSlug}`)
 		? ''
 		: ` (the catalog has no ${entry.artist}/${albumSlug} path either)`;
 	index.errors.push(
-		`${rawFile}: music[${entryIndex}]: artist "${entry.artist}" has no album "${albumSlug}"${pathHint}`
+		`${rawFile}: music[${entryIndex}]: artist "${entry.artist}" has no own album "${albumSlug}"${pathHint} — first-class releases belong in "releases" entries`
 	);
 
 	return null;

@@ -77,21 +77,13 @@
 	<section aria-labelledby="h-music">
 		<h2 id="h-music" class="lbl">New in the catalog</h2>
 		<ul class="music">
-			{#each data.post.music as group (group.artistSlug)}
-				<li>
-					<a href={resolve(`artists/${group.artistSlug}`)}>{group.artistName}</a>
-					{#if group.albums.length > 0}
-						<span class="albs">
-							{#each group.albums as album (album.slug)}
-								{#if album.kind}
-									<a href={resolve(`compilations/${album.slug}`)}>
-										— {album.name}
-										<span class="track-count">
-											· {album.trackCount}
-											{album.trackCount === 1 ? 'track' : 'tracks'}
-										</span>
-									</a>
-								{:else}
+			{#each data.post.music as group, gi (gi)}
+				{#if 'artistSlug' in group}
+					<li>
+						<a href={resolve(`artists/${group.artistSlug}`)}>{group.artistName}</a>
+						{#if group.albums.length > 0}
+							<span class="albs">
+								{#each group.albums as album (album.slug)}
 									<a href={resolve(`artists/${group.artistSlug}/${album.slug}`)}>
 										— {album.name}
 										<span class="track-count">
@@ -99,11 +91,22 @@
 											{album.trackCount === 1 ? 'track' : 'tracks'}
 										</span>
 									</a>
-								{/if}
-							{/each}
-						</span>
-					{/if}
-				</li>
+								{/each}
+							</span>
+						{/if}
+					</li>
+				{:else}
+					{#each group.releases as release (release.slug)}
+						<li>
+							<a href={resolve(`compilations/${release.slug}`)}>{release.name}</a>
+							<small>{release.kind}</small>
+							<span class="track-count">
+								· {release.trackCount}
+								{release.trackCount === 1 ? 'track' : 'tracks'}
+							</span>
+						</li>
+					{/each}
+				{/if}
 			{/each}
 		</ul>
 	</section>

@@ -67,21 +67,26 @@
 						</a>
 					</p>
 					<ul class="items">
-						{#each group.items as item (item.artistSlug + (item.releaseSlug ?? ''))}
+						{#each group.items as item (`${item.artistSlug ?? ''}/${item.releaseSlug ?? ''}`)}
 							<li>
-								<a href={resolve(`artists/${item.artistSlug}`)}>{item.artistName}</a>
-								{#if item.releaseSlug}
+								{#if item.kind}
+									<a href={resolve(`compilations/${item.releaseSlug}`)}>
+										{item.releaseName}
+									</a>
+									<small>{item.kind}</small>
+									{#if item.trackCount !== undefined}
+										<span class="track-count">
+											· {item.trackCount}
+											{item.trackCount === 1 ? 'track' : 'tracks'}
+										</span>
+									{/if}
+								{:else if item.releaseSlug}
+									<a href={resolve(`artists/${item.artistSlug}`)}>{item.artistName}</a>
 									<span class="albs">
 										—
-										{#if item.kind}
-											<a href={resolve(`compilations/${item.releaseSlug}`)}>
-												{item.releaseName}
-											</a>
-										{:else}
-											<a href={resolve(`artists/${item.artistSlug}/${item.releaseSlug}`)}>
-												{item.releaseName}
-											</a>
-										{/if}
+										<a href={resolve(`artists/${item.artistSlug}/${item.releaseSlug}`)}>
+											{item.releaseName}
+										</a>
 										{#if item.trackCount !== undefined}
 											<span class="track-count">
 												· {item.trackCount}
@@ -90,6 +95,7 @@
 										{/if}
 									</span>
 								{:else}
+									<a href={resolve(`artists/${item.artistSlug}`)}>{item.artistName}</a>
 									<small>new artist</small>
 								{/if}
 							</li>

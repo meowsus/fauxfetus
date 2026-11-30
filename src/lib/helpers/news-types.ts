@@ -1,39 +1,64 @@
 import type { CompilationKind } from '@fauxfetus/data-generator';
 
-/** Raw frontmatter shape; unknown keys are rejected (typo protection). */
-export interface NewsMusicEntry {
+/** Raw frontmatter `music` entry, artist kind: a bare artist is a new-artist
+ *  row; `albums` lists the artist's OWN album slugs — a first-class release
+ *  slug here is a loud drift error (release mentions belong in release
+ *  entries). Unknown keys are rejected (typo protection). */
+export interface NewsArtistEntry {
 	artist: string;
 	albums?: string[];
 }
 
-/** One release row inside a music group. Own album by default; a
- * comp/split mention (frontmatter `albums` slug matching a first-class
- * release) resolves with `kind` set and keeps the announcing artist. */
+/** Raw frontmatter `music` entry, release kind: standalone first-class
+ *  split/compilation mentions — each slug resolves at /compilations/ and
+ *  renders as its own artist-anonymous release row. */
+interface NewsReleasesEntry {
+	releases: string[];
+}
+
+export type NewsMusicEntry = NewsArtistEntry | NewsReleasesEntry;
+
+/** One own-album row inside a resolved music group — no `kind`: the
+ *  artist/album pair links into /artists/…. */
 export interface PostMusicAlbum {
 	slug: string;
 	name: string;
 	trackCount: number;
-	/** `compilation`|`split` when the row is a first-class comp/split
-	 * release (links to /compilations/); absent for own albums. */
-	kind?: CompilationKind;
 }
 
-/** One `music` entry resolved against the catalog (artist-grouped). */
-export interface PostMusicGroup {
+/** One first-class release row (split/compilation, from a release
+ *  entry) — `kind` is required: the row links to /compilations/ and
+ *  renders artist-anonymous. */
+export type PostReleaseRow = PostMusicAlbum & { kind: CompilationKind };
+
+/** One artist-kind `music` entry resolved against the catalog: the artist
+ *  plus their own-album mentions (bare artist = empty `albums`). */
+export interface PostArtistGroup {
 	artistSlug: string;
 	artistName: string;
 	albums: PostMusicAlbum[];
 }
 
-/** One release row inside a homepage "Recently added" group. */
+/** One release-kind `music` entry resolved: first-class split/comp rows
+ *  that stand alone — the release is the callout, no mentioning artist. */
+export interface PostReleasesGroup {
+	releases: PostReleaseRow[];
+}
+
+export type PostMusicEntry = PostArtistGroup | PostReleasesGroup;
+
+/** One release row inside a homepage "Recently added" group. A bare
+ *  new-artist row carries only the artist fields; an own-album row is
+ *  artist-fronted; a first-class release row (kind set) is anonymous. */
 export interface NewsReleaseItem {
-	artistSlug: string;
-	artistName: string;
+	artistSlug?: string;
+	artistName?: string;
 	/** artist-level announcement row (a new artist joins) when absent */
 	releaseSlug?: string;
 	releaseName?: string;
-	/** `compilation`|`split` when the row is a comp/split release — the
-	 * link routes to /compilations/; absent = own album under /artists/. */
+	/** `compilation`|`split` on first-class release rows — the link routes
+	 *  to /compilations/ and the row renders without the artist. Absent
+	 *  = own album under /artists/ (or a bare new-artist row). */
 	kind?: CompilationKind;
 	/** real track count from catalog.json — the ledger's data texture */
 	trackCount?: number;
@@ -53,7 +78,7 @@ export interface NewsPostMeta {
 	/** ISO YYYY-MM-DD, derived from the filename */
 	date: string;
 	excerpt: string;
-	music: PostMusicGroup[];
+	music: PostMusicEntry[];
 }
 
 export interface NewsPost extends NewsPostMeta {

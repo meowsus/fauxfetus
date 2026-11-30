@@ -6,7 +6,7 @@
 import fs from 'fs-extra';
 import matter from 'gray-matter';
 import { join } from 'path';
-import type { NewsMusicEntry } from './news-types.js';
+import type { NewsArtistEntry, NewsMusicEntry } from './news-types.js';
 
 const NEWS_DIR = 'content/news';
 const FILENAME_RE = /^(\d{4}-\d{2}-\d{2})-(.+)\.md$/;
@@ -51,15 +51,16 @@ function unknownKeysError(
 	);
 }
 
-function parseAlbumSlugs(value: unknown, entryIndex: number, file: string): string[] {
+/** One slug list from frontmatter (`albums` or `releases`). */
+function parseSlugList(value: unknown, field: string, entryIndex: number, file: string): string[] {
 	if (!Array.isArray(value)) {
-		throw malformed(file, `music[${entryIndex}].albums must be a list of album slugs`);
+		throw malformed(file, `music[${entryIndex}].${field} must be a list of slugs`);
 	}
-	return value.map((slug, albumIndex) => {
+	return value.map((slug, slugIndex) => {
 		if (typeof slug !== 'string' || slug.trim() === '') {
 			throw malformed(
 				file,
-				`music[${entryIndex}].albums[${albumIndex}] must be a non-empty slug string; quote slugs that look like numbers (e.g. '060503')`
+				`music[${entryIndex}].${field}[${slugIndex}] must be a non-empty slug string; quote slugs that look like numbers (e.g. '060503')`
 			);
 		}
 		return slug.trim();
@@ -68,27 +69,45 @@ function parseAlbumSlugs(value: unknown, entryIndex: number, file: string): stri
 
 function parseMusicEntry(item: unknown, entryIndex: number, file: string): NewsMusicEntry {
 	if (typeof item !== 'object' || item === null) {
-		throw malformed(file, `music[${entryIndex}] must be an object with at least "artist"`);
+		throw malformed(
+			file,
+			`music[${entryIndex}] must be an object with "artist" (or "releases" for first-class splits/comps)`
+		);
 	}
 	const entry = item as Record<string, unknown>;
-	// At least one key is unknown here (see the guard): the error cannot fire
-	// on a compliant entry.
-	if (Object.keys(entry).some((key) => key !== 'artist' && key !== 'albums')) {
-		throw unknownKeysError(file, `music[${entryIndex}]`, entry, ['artist', 'albums']);
+	const hasArtist = entry['artist'] !== undefined;
+	const hasReleases = entry['releases'] !== undefined;
+	if (hasArtist === hasReleases) {
+		throw malformed(
+			file,
+			`music[${entryIndex}] must set exactly one of "artist" or "releases" — artist entries announce artists and their own albums; releases entries announce first-class splits/comps`
+		);
 	}
 
-	const parsed: NewsMusicEntry = {
+	if (hasReleases) {
+		const allowedReleases = ['releases'];
+		if (Object.keys(entry).some((key) => !allowedReleases.includes(key))) {
+			throw unknownKeysError(file, `music[${entryIndex}]`, entry, allowedReleases);
+		}
+		return { releases: parseSlugList(entry['releases'], 'releases', entryIndex, file) };
+	}
+
+	const allowedArtist = ['artist', 'albums'];
+	if (Object.keys(entry).some((key) => !allowedArtist.includes(key))) {
+		throw unknownKeysError(file, `music[${entryIndex}]`, entry, allowedArtist);
+	}
+	const parsed: NewsArtistEntry = {
 		artist: requireString(entry['artist'], `music[${entryIndex}] requires an "artist" slug`, file)
 	};
 	if (entry['albums'] !== undefined) {
-		parsed.albums = parseAlbumSlugs(entry['albums'], entryIndex, file);
+		parsed.albums = parseSlugList(entry['albums'], 'albums', entryIndex, file);
 	}
 	return parsed;
 }
 
 function parseMusicEntries(value: unknown, file: string): NewsMusicEntry[] {
 	if (!Array.isArray(value)) {
-		throw malformed(file, '"music" must be a list of { artist, albums? } entries');
+		throw malformed(file, '"music" must be a list of { artist, albums? } or { releases } entries');
 	}
 	return value.map((item, index) => parseMusicEntry(item, index, file));
 }

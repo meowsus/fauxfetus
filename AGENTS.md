@@ -92,7 +92,7 @@ pnpm format  # prettier auto-fix
 
 - `content/news/YYYY-MM-DD-<slug>.md` — filename is both the date and the permalink. Frontmatter: `title` (required), optional `music`: `[{ artist, albums? }]` — `albums` slugs may name the artist's own albums or (release fallback) any first-class comp/split release.
 - `music` entries render on the homepage "Recently added" list (dedupe keeps the newest mention).
-- **Strict frontmatter**: unknown keys rejected; quote numeric-looking slugs (`albums: ['060503']`) or YAML strips the leading zero.
+- **Strict frontmatter**: unknown keys rejected; an entry must set exactly one of `artist` or `releases`; a first-class release slug under `albums` fails the build (it belongs in `releases`); quote numeric-looking slugs (`albums: ['060503']` / `releases: ['060503']`) or YAML strips the leading zero.
 - `readNews()` resolves every `music` slug + hand-typed `/artists/…` and `/compilations/…` prose links against `catalog.json` at build time; unknown slug = loud build failure. Comp/split mentions render linking the first-class release at `/compilations/`.
 - `RECENT_POST_CAP` (news.ts) caps the homepage teaser; `/news/feed.xml/` is an RSS 2.0 feed of every post.
 
