@@ -773,6 +773,12 @@ a.dl:hover {
 	font-size: 1.08rem;
 }
 
+/* (0,2,1) ink outranks the global a:hover — without this the mast
+   credits never react on hover; hover stays the site's violet voice */
+.byline .who a:hover {
+	color: var(--violet);
+}
+
 .byline a.dl {
 	font-size: 1rem;
 	font-weight: 300;
