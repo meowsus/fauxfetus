@@ -109,6 +109,14 @@
 {/if}
 
 <style>
+	/* split byline artist links carry the interaction voice: acid marks
+   them as navigable instead of letting them read like the dim prose
+   around them; comps render no links in .who, so this only touches
+   splits, and the album/track mast credits keep their ink voice */
+	.byline .who a {
+		color: var(--acid);
+	}
+
 	/* the compilation performers roll call tucks in like the artist page's
    related line; splits skip it — their performers are named up top */
 	.afterthought {
