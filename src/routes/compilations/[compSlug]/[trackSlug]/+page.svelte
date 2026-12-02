@@ -37,7 +37,6 @@
 
 	const breadcrumbItems = $derived([
 		{ href: resolve('/'), name: 'Home' },
-		{ href: resolve('/compilations'), name: 'Compilations' },
 		{ href: compHref, name: data.track.albumName },
 		{ name: data.track.name }
 	]);

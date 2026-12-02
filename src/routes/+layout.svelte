@@ -35,7 +35,6 @@
 	// takes ready hrefs, counts and closures from packages/ui components.
 	const navItems = $derived([
 		{ href: resolve('artists/'), label: `Artists (${page.data['artistCount']})` },
-		{ href: resolve('compilations/'), label: `Compilations (${page.data['compilationCount']})` },
 		{ href: resolve('news/'), label: `News (${page.data['newsCount']})` }
 	]);
 

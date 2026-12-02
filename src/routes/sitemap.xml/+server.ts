@@ -24,9 +24,8 @@ export async function GET() {
 	// Homepage
 	urls.push(urlEntry(`${baseUrl}/`, today, 'daily', '1.0'));
 
-	// Artists + compilations listings
+	// Artists listing
 	urls.push(urlEntry(`${baseUrl}/artists/`, today, 'daily', '0.9'));
-	urls.push(urlEntry(`${baseUrl}/compilations/`, today, 'daily', '0.9'));
 
 	// News index + posts (post lastmod = publish date)
 	urls.push(urlEntry(`${baseUrl}/news/`, today, 'weekly', '0.7'));

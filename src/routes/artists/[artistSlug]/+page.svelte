@@ -80,10 +80,11 @@
 		);
 	const toArtistHref = (artist: { name: string; slug: string }) => resolve(artistPath(artist.slug));
 
-	// The release indexes as pre-resolved Ledger rows; appears-on rows
-	// carry the acid kind tag. Both stay $derived: same-route navigation
-	// refetches data.artist and the row hrefs rebuild from the new data
-	// (plain consts would go stale on a related-artist click).
+	// The release indexes as pre-resolved Ledger rows; the appears-on rows
+	// are tag-free — the row's section (Compilations vs Splits) carries the
+	// placement now. All stay $derived: same-route navigation refetches
+	// data.artist and the row hrefs rebuild from the new data (plain consts
+	// would go stale on a related-artist click).
 	const albumRows = $derived(
 		data.artist.albums.map((album) => ({
 			href: toAlbumHref(album),
@@ -91,13 +92,23 @@
 			trackCount: album.trackCount
 		}))
 	);
-	const appearsRows = $derived(
-		data.artist.appearsOn.map((release) => ({
-			href: toAlbumHref(release),
-			kind: release.kind,
-			name: release.name,
-			trackCount: release.trackCount
-		}))
+	const compRows = $derived(
+		data.artist.appearsOn
+			.filter((release) => release.kind === 'compilation')
+			.map((release) => ({
+				href: toAlbumHref(release),
+				name: release.name,
+				trackCount: release.trackCount
+			}))
+	);
+	const splitRows = $derived(
+		data.artist.appearsOn
+			.filter((release) => release.kind === 'split')
+			.map((release) => ({
+				href: toAlbumHref(release),
+				name: release.name,
+				trackCount: release.trackCount
+			}))
 	);
 </script>
 
@@ -131,9 +142,15 @@
 	<Ledger rows={albumRows} />
 </Section>
 
-{#if data.artist.appearsOn.length > 0}
+{#if compRows.length > 0}
 	<Section label="Compilations" variant="tight">
-		<Ledger rows={appearsRows} />
+		<Ledger rows={compRows} />
+	</Section>
+{/if}
+
+{#if splitRows.length > 0}
+	<Section label="Splits" variant="tight">
+		<Ledger rows={splitRows} />
 	</Section>
 {/if}
 

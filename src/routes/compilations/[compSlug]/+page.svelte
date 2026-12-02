@@ -30,7 +30,6 @@
 	const zipHref = $derived(compilationZipHref(data.compilation.slug));
 	const breadcrumbItems = $derived([
 		{ href: resolve('/'), name: 'Home' },
-		{ href: resolve('/compilations'), name: 'Compilations' },
 		{ name: data.compilation.name }
 	]);
 
