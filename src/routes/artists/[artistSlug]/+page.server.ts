@@ -37,15 +37,25 @@ export const load: PageServerLoad = async ({ params }) => {
 			trackCount: album.tracks.length
 		})),
 		appearsOn: fullArtist.appearsOn.map((listing) => {
-			const release = releaseBySlug.get(listing.slug);
+			const perLoad = releaseBySlug.get(listing.slug);
 			return {
 				kind: listing.kind,
 				name: listing.name,
 				slug: listing.slug,
-				trackCount: release?.tracks.length ?? 0
+				trackCount: perLoad?.tracks.length ?? 0
 			};
 		}),
+		// The performer's own track count across those comp/split
+		// placements — the "2 Tracks" half of the mast stat line's track
+		// figure (the rows above show each release's total tracklist, not
+		// the artist's slice of it).
 		name: fullArtist.name,
+		placementTrackCount: fullArtist.appearsOn.reduce((sum, listing) => {
+			const perLoad = releaseBySlug.get(listing.slug);
+			return (
+				sum + (perLoad?.tracks.filter((track) => track.artistSlug === fullArtist.slug).length ?? 0)
+			);
+		}, 0),
 		slug: fullArtist.slug
 	};
 

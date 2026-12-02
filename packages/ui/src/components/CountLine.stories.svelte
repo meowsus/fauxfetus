@@ -29,6 +29,18 @@
 	/>
 </Story>
 
+<Story name="Stat line drops zero counts" asChild>
+	<!-- Bad History Month's bi-line: the comp placement is the artist's
+	    whole footprint, so the zero segments fall out (component law) -->
+	<CountLine
+		items={[
+			{ count: 0, label: 'album' },
+			{ count: 1, label: 'compilation' },
+			{ count: 2, label: 'track' }
+		]}
+	/>
+</Story>
+
 <Story name="Stat line with trailing prose" asChild>
 	<CountLine
 		items={[

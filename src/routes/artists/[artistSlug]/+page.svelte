@@ -25,7 +25,18 @@
 	// artist). A plain `const` would capture the first artist's data and
 	// never update, leaving the breadcrumbs/SEO/JSON-LD stale.
 	const albumCount = $derived(data.artist.albums.length);
-	const trackCount = $derived(data.artist.albums.reduce((sum, album) => sum + album.trackCount, 0));
+	const compilationCount = $derived(
+		data.artist.appearsOn.filter((release) => release.kind === 'compilation').length
+	);
+	const splitCount = $derived(
+		data.artist.appearsOn.filter((release) => release.kind === 'split').length
+	);
+	// Own-album tracks plus the artist's comp/split placements — every
+	// track by this artist in the catalog.
+	const trackCount = $derived(
+		data.artist.albums.reduce((sum, album) => sum + album.trackCount, 0) +
+			data.artist.placementTrackCount
+	);
 	const breadcrumbItems = $derived([
 		{ href: resolve('/'), name: 'Home' },
 		{ href: resolve('/artists'), name: 'Artists' },
@@ -130,17 +141,23 @@
 <Breadcrumb items={breadcrumbItems} />
 
 <Masthead title={data.artist.name}>
+	<!-- Every relevant stat; CountLine drops zero-count segments, so a
+    comp-only artist reads "1 Compilation, 2 Tracks" with no "0 Albums" -->
 	<CountLine
 		items={[
 			{ count: albumCount, label: 'album' },
+			{ count: compilationCount, label: 'compilation' },
+			{ count: splitCount, label: 'split' },
 			{ count: trackCount, label: 'track' }
 		]}
 	/>
 </Masthead>
 
-<Section label="Albums" variant="tight">
-	<Ledger rows={albumRows} />
-</Section>
+{#if albumRows.length > 0}
+	<Section label="Albums" variant="tight">
+		<Ledger rows={albumRows} />
+	</Section>
+{/if}
 
 {#if compRows.length > 0}
 	<Section label="Compilations" variant="tight">

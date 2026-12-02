@@ -18,10 +18,17 @@
 	}
 
 	let { items, voice = 'sub' }: Props = $props();
+
+	// A 0-count segment is noise on this site: the count line describes a
+	// slice of the catalog (a comp-only artist has "0 Albums, 0 Tracks"),
+	// and "0 Albums" is worse than no mention. Prose-only segments (no
+	// count) always ride. Callers pass every relevant stat and let the
+	// zeroed ones fall out.
+	const visible = $derived(items.filter((item) => !('count' in item) || item.count > 0));
 </script>
 
 <p class={voice}>
-	{#each items as item, i (i)}
+	{#each visible as item, i (i)}
 		{#if i > 0}
 			·
 		{/if}
