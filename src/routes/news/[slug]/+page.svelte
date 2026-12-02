@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import JsonLd from '#lib/components/JsonLd.svelte';
-	import { formatDateLong } from '#lib/helpers/format-date.js';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Ledger } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { PostKicker } from '@fauxfetus/ui';
+	import { Section } from '@fauxfetus/ui';
 	import {
 		canonicalUrl,
 		jsonLdBlogPosting,
@@ -15,8 +18,8 @@
 	let { data }: { data: PageData } = $props();
 
 	const breadcrumbItems = $derived([
-		{ href: '/' as const, name: 'Home' },
-		{ href: '/news' as const, name: 'News' },
+		{ href: resolve('/'), name: 'Home' },
+		{ href: resolve('/news'), name: 'News' },
 		{ name: data.post.title }
 	]);
 
@@ -57,63 +60,19 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="kicker tnum">
-	<a class="cap dim" href={resolve('news/')}>News</a>
-	<div class="right">
-		<time class="cap dim" datetime={data.post.date}>{formatDateLong(data.post.date)}</time>
-	</div>
-</div>
+<PostKicker date={data.post.date} href={resolve('news/')} label="News" />
 
-<div class="mast">
-	<h1>{data.post.title}</h1>
-</div>
+<Masthead title={data.post.title} />
 
 <div class="prose">
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- server-rendered markdown, trusted at build time -->
 	{@html data.post.html}
 </div>
 
-{#if data.post.music.length > 0}
-	<section aria-labelledby="h-music">
-		<h2 id="h-music" class="lbl">New in the catalog</h2>
-		<ul class="music">
-			{#each data.post.music as group, gi (gi)}
-				{#if 'artistSlug' in group}
-					<li>
-						<a href={resolve(`artists/${group.artistSlug}`)}>{group.artistName}</a>
-						{#if group.albums.length > 0}
-							<span class="albs">
-								{#each group.albums as album (album.slug)}
-									<a href={resolve(`artists/${group.artistSlug}/${album.slug}`)}>
-										— {album.name}
-										<span class="track-count">
-											· {album.trackCount}
-											{album.trackCount === 1 ? 'track' : 'tracks'}
-										</span>
-									</a>
-								{/each}
-							</span>
-						{/if}
-					</li>
-				{:else}
-					{#each group.releases as release (release.slug)}
-						<li>
-							<a href={resolve(`compilations/${release.slug}`)}>{release.name}</a>
-							<small>{release.kind}</small>
-							<span class="track-count">
-								· {release.trackCount}
-								{release.trackCount === 1 ? 'track' : 'tracks'}
-							</span>
-						</li>
-					{/each}
-				{/if}
-			{/each}
-		</ul>
-	</section>
+<!-- rows pre-resolved by the load (barrel law; row keys bind rows to
+     their frontmatter entry); a quiet post skips the section entirely -->
+{#if data.mentionRows.length > 0}
+	<Section label="New in the catalog" variant="tight">
+		<Ledger rows={data.mentionRows} />
+	</Section>
 {/if}
-
-<style>
-	section {
-		margin-top: 4.5rem;
-	}
-</style>

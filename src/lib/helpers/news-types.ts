@@ -18,9 +18,12 @@ interface NewsReleasesEntry {
 
 export type NewsMusicEntry = NewsArtistEntry | NewsReleasesEntry;
 
-/** One own-album row inside a resolved music group — no `kind`: the
- *  artist/album pair links into /artists/…. */
+/** One album/release row inside a resolved music group: `href` is the
+ *  resolved target — own rows (no `kind`) link into /artists/…; rows
+ *  carrying `kind` (PostReleaseRow) link into /compilations/…. */
 export interface PostMusicAlbum {
+	/** Resolved release href for the row's link. */
+	href: string;
 	slug: string;
 	name: string;
 	trackCount: number;
@@ -34,6 +37,8 @@ export type PostReleaseRow = PostMusicAlbum & { kind: CompilationKind };
 /** One artist-kind `music` entry resolved against the catalog: the artist
  *  plus their own-album mentions (bare artist = empty `albums`). */
 export interface PostArtistGroup {
+	/** Resolved artist-archive href for the mentioning artist. */
+	artistHref: string;
 	artistSlug: string;
 	artistName: string;
 	albums: PostMusicAlbum[];
@@ -47,27 +52,40 @@ export interface PostReleasesGroup {
 
 export type PostMusicEntry = PostArtistGroup | PostReleasesGroup;
 
-/** One release row inside a homepage "Recently added" group. A bare
- *  new-artist row carries only the artist fields; an own-album row is
- *  artist-fronted; a first-class release row (kind set) is anonymous. */
-export interface NewsReleaseItem {
-	artistSlug?: string;
-	artistName?: string;
-	/** artist-level announcement row (a new artist joins) when absent */
-	releaseSlug?: string;
-	releaseName?: string;
-	/** `compilation`|`split` on first-class release rows — the link routes
-	 *  to /compilations/ and the row renders without the artist. Absent
-	 *  = own album under /artists/ (or a bare new-artist row). */
-	kind?: CompilationKind;
-	/** real track count from catalog.json — the ledger's data texture */
-	trackCount?: number;
-}
+/** One release row inside a homepage "Recently added" group — a union,
+ *  not a bag of optional fields: a bare new-artist row carries only the
+ *  artist fields (the row renders the data-true `new artist` tag); an
+ *  own-album row fronts the mentioning artist with the album as its
+ *  rider; a first-class release row (kind set) stands anonymous at
+ *  /compilations/… (modeled on `kind` `compilation`|`split`). Every href
+ *  is resolved page-independently (rootPath — never kit resolve());
+ *  trackCount is the real catalog.json figure. */
+export type NewsReleaseItem =
+	| { artistHref: string; artistName: string; artistSlug: string }
+	| {
+			artistHref: string;
+			artistName: string;
+			artistSlug: string;
+			releaseHref: string;
+			releaseName: string;
+			releaseSlug: string;
+			trackCount: number;
+	  }
+	| {
+			kind: CompilationKind;
+			releaseHref: string;
+			releaseName: string;
+			releaseSlug: string;
+			trackCount: number;
+	  };
 
 /** One announcement's slice of the homepage "Recently added" nested list. */
 export interface NewsReleaseGroup {
 	/** Full-stem post slug: permalinking at /news/<slug>/ */
 	slug: string;
+
+	/** Resolved post permalink — the group date's href. */
+	href: string;
 	date: string;
 	items: NewsReleaseItem[];
 }

@@ -1,8 +1,15 @@
 <script lang="ts">
-	import { asset, resolve } from '$app/paths';
 	import type { PageData } from './$types';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import MetadataTable from '#lib/components/MetadataTable.svelte';
+	import { resolve } from '$app/paths';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { DownloadLink } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { MetadataTable } from '@fauxfetus/ui';
+	import { NowPlaying } from '@fauxfetus/ui';
+	import { ReleaseByline } from '@fauxfetus/ui';
+	import { trackAudioHref } from '#lib/helpers/downloads.js';
+	import { artistPath, compilationPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -10,36 +17,27 @@
 		jsonLdScript,
 		ogMeta
 	} from '#lib/helpers/seo.js';
-	import JsonLd from '#lib/components/JsonLd.svelte';
-	import { getPlayerActions, getPlayerContext } from '#lib/context/player.js';
 
 	let { data }: { data: PageData } = $props();
 
-	const playerStore = getPlayerContext();
-	const actionsStore = getPlayerActions();
-
-	// The page's subject is what the persistent pill is playing.
-	const isCurrent = $derived(
-		$playerStore.currentTrackIndex != null &&
-			$playerStore.playlist[$playerStore.currentTrackIndex]?.audioUrl === data.track.audioUrl
-	);
-
-	function handlePlay() {
-		$actionsStore.loadPlaylist(data.playlist, data.startIndex, { isRadio: false });
-	}
+	// The page's subject is what the persistent pill is playing — that
+	// logic (current-row test + loadPlaylist) lives inside NowPlaying now.
 
 	// Same data-swapping discipline as the album track page: everything
 	// below derives from `data` so a same-component navigation can't leave
-	// stale breadcrumbs/SEO behind.
-	const artistHref = $derived(`artists/${data.track.artistSlug}` as const);
-	const compHref = $derived(`compilations/${data.track.albumSlug}` as const);
+	// stale breadcrumbs/SEO behind. URL law is app-side: every placement
+	// (comp archive, track mp3) resolves here through the builder helpers
+	// + kit's resolve(); the ui pieces take the resolved hrefs verbatim.
+	const artistHref = $derived(resolve(artistPath(data.track.artistSlug)));
+	const compHref = $derived(resolve(compilationPath(data.track.albumSlug)));
 	const audioFilename = $derived(data.track.audioUrl.split('/').pop() ?? 'track.mp3');
+	const audioHref = $derived(trackAudioHref(data.track.audioUrl));
 	const trackNumber = $derived(data.track.number ?? data.startIndex + 1);
-	const trackNumberLabel = $derived(trackNumber < 10 ? `0${trackNumber}` : String(trackNumber));
+	const bylineArtists = $derived([{ name: data.track.artistName, slug: data.track.artistSlug }]);
 
 	const breadcrumbItems = $derived([
-		{ href: '/' as const, name: 'Home' },
-		{ href: '/compilations' as const, name: 'Compilations' },
+		{ href: resolve('/'), name: 'Home' },
+		{ href: resolve('/compilations'), name: 'Compilations' },
 		{ href: compHref, name: data.track.albumName },
 		{ name: data.track.name }
 	]);
@@ -86,34 +84,17 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="mast">
-	<h1>{data.track.name}</h1>
-	<p class="byline">
-		<span class="who">
-			by <a href={resolve(artistHref)}>{data.track.artistName}</a>
-		</span>
-		<a
-			class="dl"
-			download={audioFilename}
-			href={asset(`audio/${data.track.audioUrl}` as Parameters<typeof asset>[0])}
-			rel="nofollow"
-		>
-			download mp3 ↓
-		</a>
-	</p>
-</div>
+<Masthead title={data.track.name}>
+	<ReleaseByline
+		artists={bylineArtists}
+		kind="own"
+		toArtistHref={(artist: { name: string; slug: string }) => resolve(artistPath(artist.slug))}
+	>
+		<DownloadLink filename={audioFilename} href={audioHref} kind="mp3" />
+	</ReleaseByline>
+</Masthead>
 
-<ol class="now-playing">
-	<li>
-		<button onclick={handlePlay} type="button">
-			<span class="no tnum dim">{trackNumberLabel}</span>
-			<span class="trname">{data.track.name}</span>
-			{#if isCurrent}
-				<span class="cap now">now playing</span>
-			{/if}
-		</button>
-	</li>
-</ol>
+<NowPlaying playlist={data.playlist} startIndex={data.startIndex} track={data.track} />
 
 <MetadataTable
 	links={{ album: compHref, artist: artistHref }}

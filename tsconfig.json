@@ -17,6 +17,6 @@
 		"strict": true,
 		"moduleResolution": "bundler"
 	},
-	"include": ["src", "test", "*"],
+	"include": ["src", "test", "*", ".storybook/**/*.ts", ".storybook/**/*.svelte"],
 	"exclude": ["node_modules", ".svelte-kit", "build", "src/service-worker"]
 }

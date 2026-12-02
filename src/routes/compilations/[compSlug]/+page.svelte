@@ -1,9 +1,17 @@
 <script lang="ts">
-	import { asset, resolve } from '$app/paths';
+	import type { Track } from '@fauxfetus/data-generator';
 	import type { PageData } from './$types';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import TrackList from '#lib/components/TrackList.svelte';
-	import RelatedArtistList from '#lib/components/RelatedArtistList.svelte';
+	import { resolve } from '$app/paths';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { DownloadLink } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { RelatedArtistList } from '@fauxfetus/ui';
+	import { ReleaseByline } from '@fauxfetus/ui';
+	import { Section } from '@fauxfetus/ui';
+	import { TrackList } from '@fauxfetus/ui';
+	import { compilationZipHref } from '#lib/helpers/downloads.js';
+	import { artistPath, trackPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -11,20 +19,18 @@
 		jsonLdScript,
 		ogMeta
 	} from '#lib/helpers/seo.js';
-	import JsonLd from '#lib/components/JsonLd.svelte';
-	import { compilationZipPath } from '#lib/helpers/downloads.js';
 
 	let { data }: { data: PageData } = $props();
 
-	const formatCount = (value: number): string => value.toLocaleString('en-US');
-
 	// Everything below derives from `data` (never plain const) so SvelteKit
 	// navigation reuse can't serve one compilation's crumbs/SEO forever.
+	// URL law stays app-side now: placements resolve here (builders +
+	// resolve()); the ui pieces take pre-resolved hrefs verbatim.
 	const kindLabel = $derived(data.compilation.kind === 'split' ? 'split release' : 'compilation');
-	const zipPath = $derived(compilationZipPath(data.compilation.slug));
+	const zipHref = $derived(compilationZipHref(data.compilation.slug));
 	const breadcrumbItems = $derived([
-		{ href: '/' as const, name: 'Home' },
-		{ href: '/compilations' as const, name: 'Compilations' },
+		{ href: resolve('/'), name: 'Home' },
+		{ href: resolve('/compilations'), name: 'Compilations' },
 		{ name: data.compilation.name }
 	]);
 
@@ -65,53 +71,26 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="mast">
-	<h1>{data.compilation.name}</h1>
-	<p class="byline">
-		<span class="who">
-			{#if data.compilation.kind === 'split'}
-				<!-- splits name their performers inline: "a split release between
-			   X & Y" — the roll call below would repeat them needlessly -->
-				a split release between
-				{#each data.compilation.artists as artist, i (artist.slug)}
-					{#if i > 0}{i === data.compilation.artists.length - 1 ? ' & ' : ', '}{/if}<a
-						href={resolve(`artists/${artist.slug}`)}
-					>
-						{artist.name}
-					</a>
-				{/each}
-			{:else}
-				a {kindLabel} with <b class="tnum">{formatCount(data.compilation.artists.length)}</b>
-				{data.compilation.artists.length === 1 ? 'artist' : 'artists'}
-			{/if}
-		</span>
-		<!-- rel="external" is load-bearing: the dl/ sidecar is server-only PHP
-			at fauxfetus.net/dl/ (404s during prerender); SvelteKit's crawler
-			skips rel="external" links, silencing the [404] GET build spam. -->
-		<a
-			class="dl"
-			download
-			href={asset(zipPath as Parameters<typeof asset>[0])}
-			rel="nofollow external"
-		>
-			download zip ↓
-		</a>
-	</p>
-</div>
+<Masthead title={data.compilation.name}>
+	<ReleaseByline
+		artists={data.compilation.artists}
+		kind={data.compilation.kind}
+		toArtistHref={(artist: { name: string; slug: string }) => resolve(artistPath(artist.slug))}
+	>
+		<DownloadLink href={zipHref} kind="zip" />
+	</ReleaseByline>
+</Masthead>
 
-<TrackList tracks={data.compilation.tracks} />
+<TrackList tracks={data.compilation.tracks} toHref={(track: Track) => resolve(trackPath(track))} />
 
 {#if data.compilation.kind !== 'split'}
-	<section class="afterthought" aria-labelledby="h-on-this">
-		<h2 id="h-on-this" class="cap dim">Artists on this release</h2>
-		<RelatedArtistList artists={data.compilation.artists} />
-	</section>
+	<!-- the compilation performers roll call tucks in like the artist
+		page's related line; splits skip it — their performers are named
+		up top -->
+	<Section after label="Artists on this release" voice="cap">
+		<RelatedArtistList
+			artists={data.compilation.artists}
+			toHref={(artist: { name: string; slug: string }) => resolve(artistPath(artist.slug))}
+		/>
+	</Section>
 {/if}
-
-<style>
-	/* the compilation performers roll call tucks in like the artist page's
-   related line; splits skip it — their performers are named up top */
-	.afterthought {
-		margin-top: 3.2rem;
-	}
-</style>

@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { canonicalUrl, ogMeta } from '#lib/helpers/seo.js';
+	import { Masthead } from '@fauxfetus/ui';
 
 	const status = page.status;
 	const message = $derived(page.error?.message ?? 'Page not found');
@@ -27,19 +28,11 @@
 	{/each}
 </svelte:head>
 
-<div class="mast">
-	<h1>{status}</h1>
-</div>
+<Masthead compact title={String(status)} />
 <p class="note">{message}</p>
-<p class="endcap"><a class="cap" href={resolve('/')}>← Home</a></p>
+<p class="endcap"><a class="cap dim" href={resolve('/')}>← Home</a></p>
 
 <style>
-	/* the status page sits well below the chrome; the masthead air is too
-	   generous for an error, so it keeps the album page's tight pacing */
-	.mast {
-		padding-block: 1.6rem 0;
-	}
-
 	.note {
 		margin-top: 1.4rem;
 		max-width: 46ch;

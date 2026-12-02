@@ -45,6 +45,7 @@ import type {
 	PostMusicEntry,
 	PostReleasesGroup
 } from './news-types.js';
+import { albumPath, artistPath, compilationPath, newsPath, rootPath } from './paths.js';
 
 export type {
 	NewsPost,
@@ -57,6 +58,9 @@ export type {
 /** Homepage news teaser count. */
 export const RECENT_POST_CAP = 3;
 
+// readNews() is memoized across prerendered pages, so its hrefs must be
+// page-independent: builders + rootPath() (never kit resolve(), which
+// bakes the running page's request-store prefix — see paths.ts).
 let newsCache: NewsPost[] | null = null;
 
 export async function readNews(): Promise<NewsPost[]> {
@@ -134,6 +138,7 @@ function collectArtistItems(group: PostArtistGroup, seen: Set<string>): NewsRele
 	if (group.albums.length === 0 && !seen.has(`artist:${group.artistSlug}`)) {
 		seen.add(`artist:${group.artistSlug}`);
 		items.push({
+			artistHref: rootPath(artistPath(group.artistSlug)),
 			artistName: group.artistName,
 			artistSlug: group.artistSlug
 		});
@@ -144,8 +149,10 @@ function collectArtistItems(group: PostArtistGroup, seen: Set<string>): NewsRele
 		if (seen.has(key)) continue;
 		seen.add(key);
 		items.push({
+			artistHref: rootPath(artistPath(group.artistSlug)),
 			artistName: group.artistName,
 			artistSlug: group.artistSlug,
+			releaseHref: rootPath(albumPath(group.artistSlug, album.slug)),
 			releaseName: album.name,
 			releaseSlug: album.slug,
 			trackCount: album.trackCount
@@ -168,6 +175,7 @@ function collectReleaseItems(group: PostReleasesGroup, seen: Set<string>): NewsR
 		seen.add(key);
 		items.push({
 			kind: release.kind,
+			releaseHref: rootPath(compilationPath(release.slug)),
 			releaseName: release.name,
 			releaseSlug: release.slug,
 			trackCount: release.trackCount
@@ -189,7 +197,12 @@ export function getRecentReleaseGroups(posts: NewsPostMetadata[]): NewsReleaseGr
 	for (const post of posts) {
 		const items = post.music.flatMap((group) => collectMusicItems(group, seen));
 		if (items.length > 0) {
-			groups.push({ date: post.date, items, slug: post.slug });
+			groups.push({
+				date: post.date,
+				href: rootPath(newsPath(post.slug)),
+				items,
+				slug: post.slug
+			});
 		}
 	}
 

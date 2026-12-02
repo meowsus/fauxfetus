@@ -1,8 +1,12 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
-	import { SvelteMap } from 'svelte/reactivity';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
+	import { resolve } from '$app/paths';
+	import { ArchiveList } from '@fauxfetus/ui';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { CountLine } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { compilationPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -10,41 +14,14 @@
 		jsonLdScript,
 		ogMeta
 	} from '#lib/helpers/seo.js';
-	import JsonLd from '#lib/components/JsonLd.svelte';
 
 	let { data }: { data: PageData } = $props();
 
-	const breadcrumbItems = [{ href: '/' as const, name: 'Home' }, { name: 'Compilations' }];
-
-	/** Thousands separators so counts read with digit grouping: 3,532 — not 3532. */
-	const formatCount = (value: number): string => value.toLocaleString('en-US');
-
-	/** Letter bin = first character of the name, with “The” prefixes ignored —
-	 *  'The Cold Lamper / J. Mono Split' files under C. catalog.json ships
-	 *  compilations pre-sorted on this same stripped key (CatalogBuilder), so
-	 *  insertion order keeps every bin alphabetical with “The …” names in
-	 *  their stripped position. Non A–Z bucket under '#'. */
-	const letterFor = (name: string): string => {
-		const first = name
-			.replace(/^the\s+/i, '')
-			.charAt(0)
-			.toUpperCase();
-		return /[A-Z]/.test(first) ? first : '#';
-	};
-
-	const anchorFor = (letter: string): string =>
-		letter === '#' ? 'compilations-other' : `compilations-${letter.toLowerCase()}`;
-
-	const groups = $derived.by(() => {
-		const map = new SvelteMap<string, typeof data.compilations>();
-		for (const release of data.compilations) {
-			const letter = letterFor(release.name);
-			const bucket = map.get(letter) ?? [];
-			bucket.push(release);
-			map.set(letter, bucket);
-		}
-		return [...map.entries()];
-	});
+	// All hrefs resolve at render (this page's store): kit resolve() emits a
+	// page-relative URL that stays correct for anchors prerendered with it.
+	// ArchiveList's anchorPrefix places the letter waypoints (#compilations-…)
+	// the index's own anchor nav links to.
+	const breadcrumbItems = [{ href: resolve('/'), name: 'Home' }, { name: 'Compilations' }];
 
 	const pageUrl = canonicalUrl('/compilations/');
 	const pageTitle = 'Compilations';
@@ -73,29 +50,17 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="mast">
-	<h1>compilations</h1>
-	<p class="sub">
-		<b>{formatCount(data.releaseCount)}</b> releases · <b>{formatCount(data.trackCount)}</b> tracks
-	</p>
-</div>
+<Masthead title="compilations">
+	<CountLine
+		items={[
+			{ count: data.releaseCount, label: 'release' },
+			{ count: data.trackCount, label: 'track' }
+		]}
+	/>
+</Masthead>
 
-<ol class="letters">
-	{#each groups as [letter, group] (letter)}
-		<li>
-			<h2 id={anchorFor(letter)} class="cap dim tnum">{letter}</h2>
-			<ul class="names">
-				{#each group as release (release.slug)}
-					<li>
-						<a href={resolve(`compilations/${release.slug}`)}>{release.name}</a>
-						<span class="facts dim tnum">
-							<span class="cap">{release.kind}</span>
-							{release.trackCount}
-							{release.trackCount === 1 ? 'track' : 'tracks'}
-						</span>
-					</li>
-				{/each}
-			</ul>
-		</li>
-	{/each}
-</ol>
+<ArchiveList
+	anchorPrefix="compilations"
+	items={data.compilations}
+	toHref={(release: { name: string; slug: string }) => resolve(compilationPath(release.slug))}
+/>

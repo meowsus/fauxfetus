@@ -1,4 +1,5 @@
 import { readCatalog } from '#lib/helpers/catalog.js';
+import { readNewsSummary } from '#lib/helpers/news.js';
 import type { LayoutServerLoad } from './$types';
 
 export const prerender = true;
@@ -20,10 +21,12 @@ export const trailingSlash = 'always';
  */
 const load: LayoutServerLoad = async () => {
 	const catalog = await readCatalog();
+	const newsSummary = await readNewsSummary();
 	return {
 		albumCount: catalog.artists.reduce((total, artist) => total + artist.albums.length, 0),
 		artistCount: catalog.artists.length,
 		compilationCount: catalog.compilations.length,
+		newsCount: newsSummary.length,
 		trackCount: catalog.artists.reduce(
 			(total, artist) => total + artist.albums.reduce((sum, album) => sum + album.tracks.length, 0),
 			0

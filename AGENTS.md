@@ -16,20 +16,22 @@ pnpm format  # prettier auto-fix
 
 ## Map
 
-- `src/lib/helpers/catalog.ts`, `news.ts` — **SERVER-ONLY** (Node imports; never client-side). `readCatalog()` = memoized `static/data/catalog.json` reads — always use it for catalog data. `readNews()` = parse `content/news/*.md`, loud-fail on unknown slugs.
+- `src/lib/helpers/catalog.ts`, `news.ts` — **SERVER-ONLY** (Node imports; never client-side; app-only helpers stay in `src/lib/helpers/` — shared UI helpers moved to `packages/ui/src/helpers/`). `readCatalog()` = memoized `static/data/catalog.json` reads — always use it for catalog data. `readNews()` = parse `content/news/*.md`, loud-fail on unknown slugs.
 - `src/routes/compilations/` — first-class comp/split pages (`[compSlug]` release + `[compSlug]/[trackSlug]` track). Comp/split URLs are artist-anonymous (`/compilations/{slug}[/{trackSlug}]`); own releases stay `/artists/…`. Raw path builders live in `src/lib/helpers/paths.ts` (`trackPath` / `releasePath` / `albumPath`; zip links in `downloads.ts`) — pages wrap them in `resolve()` / `asset()`. Artist pages list first-class releases under a separate "Appears on" section driven by `appearsOn`.
 - `packages/data-validator` — walks `static/audio/` (`*.mp3` case-insensitive; `_RETIRED/`/`_DAMAGED/` skipped), ffmpeg decode gate, `findUnaccountedAudio()` completeness sweep (unaccounted audio-shaped file = fatal).
 - `packages/data-generator` — depends on validator (validator never imports generator). `DataGenerator.create()` validates-or-throws; `run()` writes `static/data/*.json` (catalog, tracks, search-index, track-metadata, recommendations) + `.audio-manifest.json` (stat-only freshness snapshot; pruned from build, never ships). Missing manifest reads as drift (fresh checkouts self-heal with a full generate). Catalog = `{artists, compilations}` (comp/split records carry full performer track lists); search-index = nested artist + first-class compilation nodes (comp entries carry `kind` + the comp-placement flag on performer tracks; the client reader tolerates the legacy flat shape until the version-keyed service-worker precache rotates).
 - `scripts/data/generate.ts` / `validate.ts` — thin CLI shims (READ_PATH/WRITE_PATH, instantiate, `run()`, `process.exit()`). generate takes `--if-stale` (Freshness gate: fresh → no-op, drifted → full generate); validate is a diagnostic, never chained into shipping. The expensive ffmpeg decode lives only in generate.
 - `scripts/lint/disable-gate.mjs` — suppression ratchet (BASELINE; see Suppression lanes). `scripts/lib/preflight.sh` = check + lint + suppression gate + knip + if-stale data gate. `scripts/lib/ship.sh` = build + 404 patch + prune (`_DAMAGED`, manifest) + rsync ×2. `deploy.sh` = preflight + ship (no git state). `release.sh` = gates (arg · clean tree ≠ CHANGELOG.md · CHANGELOG updated) + preflight + git chores + ship. A failed preflight leaves no git state behind.
 - `scripts/build/patch-404-fallback.mjs` — idempotent `build/404.html` title + `<noscript>` patch.
-- `server/dl/` — PHP zip sidecar. `static/fonts/` — self-hosted woff2 (preloaded in `app.html`). `src/service-worker/index.ts` — PWA service worker. `src/lib/context/player.ts` — player state. `knip.ts` — dead-code gate config.
+- `packages/ui` (`@fauxfetus/ui`) — canonical component library; every UI component lives here (`src/components/`, incl. Player context + radio/media-session/diagnostics helpers), imported via **named exports only** from `'@fauxfetus/ui'` (no barrel default). Mothwing tokens/reset/voices CSS = `src/css/mothwing.css`, imported by `src/app.css`. Storybook lives at root (`.storybook/`, `pnpm storybook` dev / `pnpm build-storybook`; stories = `*.stories.svelte` next to components, catalog fixtures served via `staticDirs`).
+- `src/lib/components/` is gone — never recreate it; new components go into `packages/ui`.
+- `server/dl/` — PHP zip sidecar. `static/fonts/` — self-hosted woff2 (preloaded in `app.html`). `src/service-worker/index.ts` — PWA service worker. `knip.ts` — dead-code gate config.
 
 ## Constraints
 
 - **Static-only**: no API routes needing a server; all pages prerendered; `trailingSlash = 'always'` (routes end with `/`).
 - **Svelte 5 runes**: `$state` / `$derived` / `$effect`, `$bindable` for two-way props; never legacy `$:` syntax.
-- **Player state**: Svelte context (`createContext` / `setPlayerContext` / `getPlayerContext`), `PlayerState` in `src/lib/context/player.ts`; never a global store.
+- **Player state**: Svelte context (`createContext` / `setPlayerContext` / `getPlayerContext`), `PlayerState` in `packages/ui/src/context/player.ts`; never a global store.
 - Route params camelCase: `artistSlug`, `albumSlug`, `compSlug`, `trackSlug`.
 - **Real data is law**: never hardcode counts, durations, or catalog slices; compute from the real catalog/news data.
 - **News posts**: follow the contract below; quote numeric-looking slugs in YAML.
@@ -39,8 +41,9 @@ pnpm format  # prettier auto-fix
 ## Design system — Mothwing
 
 - **Plain hand-written CSS only** — no Tailwind, daisyUI, utility framework, or CSS tooling. Ever.
-- Semantic-first: element/attribute selectors (`nav[aria-label='Main']`, `ol.groups`) + small scoped `<style>` blocks; global classes only for cross-component voices (`.cap`, `.tnum`, `.vh`, the shared ledger grammar).
-- Tokens in `src/app.css`: `--bg`, `--ink`, `--dim`, `--violet`, `--acid` (interaction color + data-true tags only — never decoration), `--hair`; page shell 36/44/72rem columns.
+- Semantic-first: element/attribute selectors (`nav[aria-label='Main']`, `ol.groups`) + small scoped `<style>` blocks; global classes only for cross-component voices (`.cap`, `.tnum`, `.vh`, the trailing-fact voices `.count`/`.kind`).
+- Tokens in `packages/ui/src/css/mothwing.css` (re-exported via `src/app.css`): `--bg`, `--ink`, `--dim`, `--violet`, `--acid` (interaction color + data-true tags only — never decoration), `--hair`; page shell 36/44/72rem columns.
+- **Layout owns spacing** (marginless components): `main` is the page stack (`class="stack"` in `+layout.svelte`); the owl rule in mothwing (`.stack > :not(script) + :not(script)` → `margin-block-start: var(--stack-gap, var(--beat))`) spaces children at the context beat. Components never carry outer margins — a child retunes its OWN incoming beat via `--stack-gap`, never its own margin. Beat scale: `--rh` 0.8 / `--rh-1` 1.6 / `--beat-list` 2.2 / `--beat-aside` 3.2 / `--beat-tight` 4.5 / `--beat` 5 (6.5 @48em / 7.5 @64em) / `--beat-foot` 6 / `--beat-deep` 7 (8 / 12). Page-local grammar (main beat, `main + footer` closing pause, homepage `.news` deep beat, `.prose`, `.endcap`) lives in `src/app.css`. Storybook: `layout: 'fullscreen'` + the global `PageStack` decorator so stories ride the prod shell's `main`.
 - A11y baked in: ≥16px body + inputs, 44px-class link padding, safe-area insets, tabular figures, `text-wrap: balance` on display lines.
 - Visual verify: `pnpm build` + `pnpm preview` + headless Firefox screenshots at 390/800/1440.
 
@@ -61,9 +64,9 @@ pnpm format  # prettier auto-fix
 - **Ratchet**: `scripts/lint/disable-gate.mjs` counts `eslint-disable*` directives, `@ts-expect-error`, and `svelte-ignore` comments across `src/`, `packages/`, `scripts/`, root code files vs `BASELINE`, failing in both directions. New suppression → fix the code; if genuinely unavoidable, propose a BASELINE bump (user-approval). Removed suppression → propose lowering BASELINE.
 - **Current budget 5/5 — do not "fix" these away** (documented suppression-for-life):
   - `src/app.d.ts` — file-scoped `no-explicit-any`: ambient `@regosen/gapless-5` declaration mirrors the lib's genuinely any-typed API.
-  - `src/lib/components/JsonLd.svelte` + `src/routes/news/[slug]/+page.svelte` — `svelte/no-at-html-tags`: intentional `{@html}` JSON-LD emission (server-built, URL-validated).
+  - `packages/ui/src/components/JsonLd.svelte` + `src/routes/news/[slug]/+page.svelte` — `svelte/no-at-html-tags`: intentional `{@html}` JSON-LD emission (server-built, URL-validated).
   - `src/routes/+layout.svelte` — `no-unsafe-call`: svelte-eslint-parser typed-resolve false positive.
-  - `src/lib/components/Player/index.svelte` — `svelte/no-inline-styles` range: live progress percentage feeds the plate gradient via `--p`.
+  - `packages/ui/src/components/Player/index.svelte` — `svelte/no-inline-styles` range: live progress percentage feeds the plate gradient via `--p`.
 - **User-approval lane**: never edit `eslint.config.js`, `scripts/lint/*`, the lint script, `BASELINE`, or knip's policy — propose in prose; owner applies.
 
 ## Svelte gates — write code that passes them
@@ -121,7 +124,7 @@ pnpm format  # prettier auto-fix
 ## Common tasks
 
 - **New route**: `src/routes/<path>/+page.svelte` + `+page.server.ts`; URL params in `[paramName]` dirs (camelCase); data via `readCatalog()`; then mandatory verification.
-- **New component**: `src/lib/components/<Name>.svelte` (or `<Name>/index.svelte` for multi-file); import where used via `#lib/*`; then mandatory verification.
+- **New component**: `packages/ui/src/components/<Name>.svelte` (or `<Name>/index.svelte` for multi-file), exported from the `@fauxfetus/ui` barrel (named only); add a `.stories.svelte` alongside whenever it has renderable states; import where used via `import { Name } from '@fauxfetus/ui'`; then mandatory verification.
 
 ## Context7 — docs lookup before library code
 

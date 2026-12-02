@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import JsonLd from '#lib/components/JsonLd.svelte';
-	import { formatDateShort } from '#lib/helpers/format-date.js';
+	import { CountLine } from '@fauxfetus/ui';
+	import { Hero } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Ledger } from '@fauxfetus/ui';
+	import { NewsTeaser } from '@fauxfetus/ui';
+	import { Section } from '@fauxfetus/ui';
+	import { newsPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -25,8 +30,6 @@
 	});
 	const webSiteLd = jsonLdWebsite();
 	const breadcrumbLd = jsonLdBreadcrumb([{ href: '/', name: 'Home' }]);
-
-	const formatCount = (value: number): string => value.toLocaleString('en-US');
 </script>
 
 <svelte:head>
@@ -41,94 +44,38 @@
 <JsonLd html={jsonLdScript(webSiteLd)} />
 <JsonLd html={jsonLdScript(breadcrumbLd)} />
 
-<div class="hero">
-	<h1><em>faux</em>fetus</h1>
-	<p class="eyebrow">an experimental music collective</p>
-	<div class="tagcol">
-		<p class="tagline">{pageDescription}</p>
-		<p class="counts">
-			<b>{formatCount(data.artistCount)}</b> artists ·
-			<b>{formatCount(data.albumCount)}</b> albums ·
-			<b>{formatCount(data.trackCount)}</b> tracks
-		</p>
-	</div>
-</div>
+<Hero eyebrow="an experimental music collective" tagline={pageDescription}>
+	<CountLine
+		items={[
+			{ count: data.artistCount, label: 'artist' },
+			{ count: data.albumCount, label: 'album' },
+			{ count: data.trackCount, label: 'track' }
+		]}
+		voice="counts"
+	/>
+</Hero>
 
-<section aria-labelledby="recently-added">
-	<h2 id="recently-added" class="lbl">Recently added</h2>
+<Section label="Recently added">
 	<p class="note">Everything to land in the catalog since the site's reconception, newest first.</p>
+	<!-- the load pre-shapes Ledger rows (barrel law — the page never
+	     resolves paths); the page owns the quiet fallback -->
 	{#if data.recentGroups.length > 0}
-		<ol class="groups">
-			{#each data.recentGroups as group (group.slug)}
-				<li>
-					<p class="group-date">
-						<a class="cap" href={resolve(`news/${group.slug}`)}>
-							<time datetime={group.date}>{formatDateShort(group.date)}</time>
-						</a>
-					</p>
-					<ul class="items">
-						{#each group.items as item (`${item.artistSlug ?? ''}/${item.releaseSlug ?? ''}`)}
-							<li>
-								{#if item.kind}
-									<a href={resolve(`compilations/${item.releaseSlug}`)}>
-										{item.releaseName}
-									</a>
-									<small>{item.kind}</small>
-									{#if item.trackCount !== undefined}
-										<span class="track-count">
-											· {item.trackCount}
-											{item.trackCount === 1 ? 'track' : 'tracks'}
-										</span>
-									{/if}
-								{:else if item.releaseSlug}
-									<a href={resolve(`artists/${item.artistSlug}`)}>{item.artistName}</a>
-									<span class="albs">
-										—
-										<a href={resolve(`artists/${item.artistSlug}/${item.releaseSlug}`)}>
-											{item.releaseName}
-										</a>
-										{#if item.trackCount !== undefined}
-											<span class="track-count">
-												· {item.trackCount}
-												{item.trackCount === 1 ? 'track' : 'tracks'}
-											</span>
-										{/if}
-									</span>
-								{:else}
-									<a href={resolve(`artists/${item.artistSlug}`)}>{item.artistName}</a>
-									<small>new artist</small>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				</li>
-			{/each}
-		</ol>
+		<Ledger groups={data.recentGroups} />
 	{:else}
 		<p>Nothing new announced. Check the news for the latest.</p>
 	{/if}
-</section>
+</Section>
 
-<section class="news" aria-labelledby="news-teaser">
-	<h2 id="news-teaser" class="news-label">News</h2>
-	{#if data.recentPosts.length > 0}
-		<ol class="newslist">
-			{#each data.recentPosts as post (post.slug)}
-				<li>
-					<p class="cap dim date">
-						<time datetime={post.date}>{formatDateShort(post.date)}</time>
-					</p>
-					<h3>
-						<a href={resolve(`news/${post.slug}`)}>{post.title}</a>
-					</h3>
-					<p class="excerpt">{post.excerpt}</p>
-				</li>
-			{/each}
-		</ol>
-	{:else}
-		<p>No news posts yet.</p>
-	{/if}
+<!-- the side-two pause: this opener's deep rhythm is homepage-only page
+	grammar riding Section's class escape hatch (the incoming beat is
+	deliberately not the shared page beat) -->
+<Section class="news" label="News">
+	<NewsTeaser
+		posts={data.recentPosts}
+		toHref={(entry: { date: string; excerpt: string; slug: string; title: string }) =>
+			resolve(newsPath(entry.slug))}
+	/>
 	<p class="sec-foot">
 		<a class="cap dim" href={resolve('news/')}>all news →</a>
 	</p>
-</section>
+</Section>

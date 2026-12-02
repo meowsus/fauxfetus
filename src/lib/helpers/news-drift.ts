@@ -9,7 +9,12 @@ import type {
 	PostReleaseRow,
 	PostReleasesGroup
 } from './news-types.js';
+import { albumPath, artistPath, compilationPath, rootPath } from './paths.js';
 
+// News pipeline drift resolution. Href fields use rootPath() (see
+// paths.ts): this module runs inside readNews()'s memoized parse, where
+// kit resolve() would bake the first rendering page's request-store
+// prefix into hrefs shared across every later page.
 const PROSE_CATALOG_LINK_RE = /\[[^\]]*\]\((\/(?:artists|compilations)\/[^)\s]+)\)/g;
 
 export interface CatalogIndex {
@@ -79,6 +84,7 @@ function resolveReleasesGroup({
 			const compilation = index.compilationBySlug.get(slug);
 			if (compilation !== undefined) {
 				return {
+					href: rootPath(compilationPath(compilation.slug)),
 					kind: compilation.kind,
 					name: compilation.name,
 					slug: compilation.slug,
@@ -129,6 +135,7 @@ function resolveArtistGroup({
 
 	return {
 		albums,
+		artistHref: rootPath(artistPath(artist.slug)),
 		artistName: artist.name,
 		artistSlug: artist.slug
 	};
@@ -158,7 +165,12 @@ function resolveOwnAlbum({
 	const album = albumBySlug.get(albumSlug);
 
 	if (album !== undefined) {
-		return { name: album.name, slug: album.slug, trackCount: album.tracks.length };
+		return {
+			href: rootPath(albumPath(entry.artist, album.slug)),
+			name: album.name,
+			slug: album.slug,
+			trackCount: album.tracks.length
+		};
 	}
 
 	const pathHint = index.albumNamesByPath.has(`${entry.artist}/${albumSlug}`)

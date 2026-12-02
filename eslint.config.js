@@ -13,12 +13,16 @@ const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
 
 // svelte/no-unused-class-name can only see styles inside the component's own
 // <style> block, but the design system deliberately keeps some class voices
-// global (`.cap`, `.tnum`, `.vh`, the ledger grammar in app.css). Deriving
-// the allowlist from app.css itself at config-load time — one read per ESLint
-// run — means the gate can never drift from its source of truth: a class
-// leaves app.css and it stops being blanket-allowed the next lint.
+// global (`.cap`, `.tnum`, `.vh`, the ledger grammar). Those live in the
+// design layer split: `packages/ui/src/css/mothwing.css` (core + component
+// voices) and `src/app.css` (page grammar). Deriving the allowlist from both
+// at config-load time — one read per ESLint run — means the gate can never
+// drift from its source of truth: a class leaves the design layer and it
+// stops being blanket-allowed the next lint.
 function globalClassAllowlist() {
-	const css = readFileSync(new URL('./src/app.css', import.meta.url), 'utf8');
+	const css = ['src/app.css', 'packages/ui/src/css/mothwing.css']
+		.map((file) => readFileSync(new URL(`./${file}`, import.meta.url), 'utf8'))
+		.join('\n');
 	const names = [...css.matchAll(/\.([A-Za-z][\w-]*)/g)].map((match) => match[1] ?? '').sort();
 	// The plugin parses allowlist entries wrapped in `/…/` as a regex and a
 	// bare string as a literal class name — it must stay a regex to match
@@ -77,6 +81,18 @@ export default defineConfig(
 	// as a non-Error throw. Route-scoped so lib/ keeps the strict rule, where
 	// throwing real Errors is the norm.
 	{ files: ['src/routes/**'], rules: { '@typescript-eslint/only-throw-error': 'off' } },
+	// packages/ui is the presentational component library: its anchors emit
+	// hrefs that arrive resolved from the routes — placement law (path
+	// builders + kit's resolve) lives app-side, not in the components.
+	// no-navigation-without-resolve assumes the opposite split (kit-visible
+	// components resolve inline), so inside the library the rule would force
+	// $app back in and unmake that boundary (owner-approved 2026-11-30).
+	// It stays at full strength everywhere else — notably src/, where every
+	// internal link still routes through typed resolve().
+	{
+		files: ['packages/ui/src/**'],
+		rules: { 'svelte/no-navigation-without-resolve': 'off' }
+	},
 	// Caps + duplication checks (stage 2 of the lint-maximalism rollout):
 	// agents move fast, so complexity, nesting, and arity are capped and
 	// duplicated logic is called out — the ASE '26 finding (+53% vs +27%
@@ -114,7 +130,7 @@ export default defineConfig(
 	// their literals define shipped JSON key order (catalog.json et al.), and
 	// reordering would churn sidecar bytes with zero semantic value.
 	{
-		files: ['src/**', 'scripts/**', 'eslint.config.js'],
+		files: ['src/**', 'packages/ui/**', 'scripts/**', 'eslint.config.js'],
 		plugins: { perfectionist },
 		rules: {
 			'perfectionist/sort-exports': ['error', { order: 'asc', type: 'alphabetical' }],

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { SvelteMap } from 'svelte/reactivity';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import JsonLd from '#lib/components/JsonLd.svelte';
-	import { formatDateMonthDay } from '#lib/helpers/format-date.js';
+	import { CountLine } from '@fauxfetus/ui';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { NewsLedger } from '@fauxfetus/ui';
+	import { newsPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -23,21 +25,9 @@
 		title: pageTitle,
 		url: pageUrl
 	});
+	const breadcrumb = [{ href: resolve('/'), name: 'Home' }, { name: 'News' }];
 	const collectionLd = jsonLdCollectionPage(pageUrl, 'News');
-	const breadcrumbLd = jsonLdBreadcrumb([{ href: '/' as const, name: 'Home' }, { name: 'News' }]);
-
-	// Posts arrive newest-first from the load; insertion order preserves it
-	// per year bucket.
-	const yearGroups = $derived.by(() => {
-		const map = new SvelteMap<number, PageData['posts']>();
-		for (const post of data.posts) {
-			const year = Number(post.date.slice(0, 4));
-			const bucket = map.get(year) ?? [];
-			bucket.push(post);
-			map.set(year, bucket);
-		}
-		return [...map.entries()];
-	});
+	const breadcrumbLd = jsonLdBreadcrumb(breadcrumb);
 </script>
 
 <svelte:head>
@@ -52,34 +42,19 @@
 <JsonLd html={jsonLdScript(collectionLd)} />
 <JsonLd html={jsonLdScript(breadcrumbLd)} />
 
-<Breadcrumb items={[{ href: '/' as const, name: 'Home' }, { name: 'News' }]} />
+<Breadcrumb items={breadcrumb} />
 
-<div class="mast">
-	<h1>news</h1>
-	<p class="sub">
-		<b><span class="tnum">{data.posts.length}</span></b> posts since the relaunch · every one, nothing
-		trimmed
-	</p>
-</div>
+<Masthead title="news">
+	<CountLine
+		items={[
+			{ after: 'since the relaunch', count: data.posts.length, label: 'post' },
+			{ after: 'every one, nothing trimmed' }
+		]}
+	/>
+</Masthead>
 
-<ol class="years">
-	{#each yearGroups as [year, posts] (year)}
-		<li class="year">
-			<h2 class="yr">
-				{year}
-				<span class="dim tnum">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span>
-			</h2>
-			<ol class="entries">
-				{#each posts as post (post.slug)}
-					<li>
-						<a href={resolve(`news/${post.slug}`)}>
-							<span class="cap dim tnum dt">{formatDateMonthDay(post.date)}</span>
-							<h3>{post.title} →</h3>
-							<p class="excerpt">{post.excerpt}</p>
-						</a>
-					</li>
-				{/each}
-			</ol>
-		</li>
-	{/each}
-</ol>
+<NewsLedger
+	posts={data.posts}
+	toHref={(entry: { date: string; excerpt: string; slug: string; title: string }) =>
+		resolve(newsPath(entry.slug))}
+/>

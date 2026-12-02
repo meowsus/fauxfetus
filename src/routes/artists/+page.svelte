@@ -1,7 +1,12 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import ArtistList from '#lib/components/ArtistList.svelte';
+	import { resolve } from '$app/paths';
+	import { ArchiveList } from '@fauxfetus/ui';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { CountLine } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { artistPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -9,14 +14,14 @@
 		jsonLdScript,
 		ogMeta
 	} from '#lib/helpers/seo.js';
-	import JsonLd from '#lib/components/JsonLd.svelte';
 
 	let { data }: { data: PageData } = $props();
 
-	const breadcrumbItems = [{ href: '/' as const, name: 'Home' }, { name: 'Artists' }];
-
-	/** Thousands separators so counts read with digit grouping: 3,532 — not 3532. */
-	const formatCount = (value: number): string => value.toLocaleString('en-US');
+	// All hrefs resolve at render (this page's store): kit resolve() emits a
+	// page-relative URL that stays correct for anchors prerendered with it.
+	// ArchiveList's anchorPrefix places the letter waypoints (#artists-…) the
+	// index's own anchor nav links to.
+	const breadcrumbItems = [{ href: resolve('/'), name: 'Home' }, { name: 'Artists' }];
 
 	const pageUrl = canonicalUrl('/artists/');
 	const pageTitle = 'Artists';
@@ -44,13 +49,18 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="mast">
-	<h1>artists</h1>
-	<p class="sub">
-		<b>{formatCount(data.artistCount)}</b> artists · <b>{formatCount(data.albumCount)}</b> albums ·
-		<b>{formatCount(data.compilationCount)}</b>
-		{data.compilationCount === 1 ? 'compilation' : 'compilations'}
-	</p>
-</div>
+<Masthead title="artists">
+	<CountLine
+		items={[
+			{ count: data.artistCount, label: 'artist' },
+			{ count: data.albumCount, label: 'album' },
+			{ count: data.compilationCount, label: 'compilation' }
+		]}
+	/>
+</Masthead>
 
-<ArtistList artists={data.artists} />
+<ArchiveList
+	anchorPrefix="artists"
+	items={data.artists}
+	toHref={(artist: { name: string; slug: string }) => resolve(artistPath(artist.slug))}
+/>

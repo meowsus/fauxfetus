@@ -1,8 +1,15 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import type { Track } from '@fauxfetus/data-generator';
 	import type { PageData } from './$types';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import TrackList from '#lib/components/TrackList.svelte';
+	import { resolve } from '$app/paths';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { DownloadLink } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { ReleaseByline } from '@fauxfetus/ui';
+	import { TrackList } from '@fauxfetus/ui';
+	import { albumZipHref } from '#lib/helpers/downloads.js';
+	import { artistPath, trackPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -10,21 +17,21 @@
 		jsonLdScript,
 		ogMeta
 	} from '#lib/helpers/seo.js';
-	import JsonLd from '#lib/components/JsonLd.svelte';
-	import { albumZipPath } from '#lib/helpers/downloads.js';
-	import { asset } from '$app/paths';
 
 	let { data }: { data: PageData } = $props();
 
+	// URL law stays app-side now: placements resolve here (builders +
+	// resolve()); the ui pieces take pre-resolved hrefs verbatim.
 	// All of the following depend on `data`, which SvelteKit updates in place
 	// when navigating between albums under the same artist (or otherwise
 	// reusing this page component). A plain `const` would capture the first
 	// album's data and go stale, so these must be `$derived`.
-	const artistHref = $derived(`artists/${data.album.artistSlug}` as const);
-	const zipPath = $derived(albumZipPath(data.album.artistSlug, data.album.slug));
+	const artistHref = $derived(resolve(artistPath(data.album.artistSlug)));
+	const zipHref = $derived(albumZipHref(data.album.artistSlug, data.album.slug));
+	const bylineArtists = $derived([{ name: data.album.artistName, slug: data.album.artistSlug }]);
 	const breadcrumbItems = $derived([
-		{ href: '/' as const, name: 'Home' },
-		{ href: '/artists' as const, name: 'Artists' },
+		{ href: resolve('/'), name: 'Home' },
+		{ href: resolve('/artists'), name: 'Artists' },
 		{ href: artistHref, name: data.album.artistName },
 		{ name: data.album.name }
 	]);
@@ -71,22 +78,14 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="mast">
-	<h1>{data.album.name}</h1>
-	<p class="byline">
-		<span class="who">by <a href={resolve(artistHref)}>{data.album.artistName}</a></span>
-		<!-- rel="external" is load-bearing: the dl/ sidecar is server-only PHP at
-			fauxfetus.net/dl/ (404s during prerender); SvelteKit's crawler skips
-			rel="external" links, which silences the [404] GET build spam. -->
-		<a
-			class="dl"
-			download
-			href={asset(zipPath as Parameters<typeof asset>[0])}
-			rel="nofollow external"
-		>
-			download zip ↓
-		</a>
-	</p>
-</div>
+<Masthead title={data.album.name}>
+	<ReleaseByline
+		artists={bylineArtists}
+		kind="own"
+		toArtistHref={(artist: { name: string; slug: string }) => resolve(artistPath(artist.slug))}
+	>
+		<DownloadLink href={zipHref} kind="zip" />
+	</ReleaseByline>
+</Masthead>
 
-<TrackList tracks={data.album.tracks} />
+<TrackList tracks={data.album.tracks} toHref={(track: Track) => resolve(trackPath(track))} />

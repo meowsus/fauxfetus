@@ -1,8 +1,14 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-	import AlbumList from '#lib/components/AlbumList.svelte';
-	import RelatedArtistList from '#lib/components/RelatedArtistList.svelte';
+	import { resolve } from '$app/paths';
+	import { Breadcrumb } from '@fauxfetus/ui';
+	import { CountLine } from '@fauxfetus/ui';
+	import { JsonLd } from '@fauxfetus/ui';
+	import { Ledger } from '@fauxfetus/ui';
+	import { Masthead } from '@fauxfetus/ui';
+	import { RelatedArtistList } from '@fauxfetus/ui';
+	import { Section } from '@fauxfetus/ui';
+	import { albumPath, artistPath, compilationPath } from '#lib/helpers/paths.js';
 	import {
 		canonicalUrl,
 		jsonLdBreadcrumb,
@@ -11,11 +17,8 @@
 		jsonLdScript,
 		ogMeta
 	} from '#lib/helpers/seo.js';
-	import JsonLd from '#lib/components/JsonLd.svelte';
 
 	let { data }: { data: PageData } = $props();
-
-	const formatCount = (value: number): string => value.toLocaleString('en-US');
 
 	// These must be derived from `data` so they refresh when SvelteKit swaps
 	// in new data for a same-route navigation (e.g. clicking a related
@@ -24,8 +27,8 @@
 	const albumCount = $derived(data.artist.albums.length);
 	const trackCount = $derived(data.artist.albums.reduce((sum, album) => sum + album.trackCount, 0));
 	const breadcrumbItems = $derived([
-		{ href: '/' as const, name: 'Home' },
-		{ href: '/artists' as const, name: 'Artists' },
+		{ href: resolve('/'), name: 'Home' },
+		{ href: resolve('/artists'), name: 'Artists' },
 		{ name: data.artist.name }
 	]);
 
@@ -63,6 +66,39 @@
 				)
 			: null
 	);
+
+	// toHref laws for the catalog lists (pure builder + resolve: data-free,
+	// so these stay stable across same-route data swaps). Ledger release
+	// rows are a placement union: own albums resolve into the artist tree,
+	// appears-on releases into /compilations/.
+	type ReleaseRef = (typeof data.artist.albums)[number] | (typeof data.artist.appearsOn)[number];
+	const toAlbumHref = (release: ReleaseRef) =>
+		resolve(
+			'kind' in release
+				? compilationPath(release.slug)
+				: albumPath(release.artistSlug, release.slug)
+		);
+	const toArtistHref = (artist: { name: string; slug: string }) => resolve(artistPath(artist.slug));
+
+	// The release indexes as pre-resolved Ledger rows; appears-on rows
+	// carry the acid kind tag. Both stay $derived: same-route navigation
+	// refetches data.artist and the row hrefs rebuild from the new data
+	// (plain consts would go stale on a related-artist click).
+	const albumRows = $derived(
+		data.artist.albums.map((album) => ({
+			href: toAlbumHref(album),
+			name: album.name,
+			trackCount: album.trackCount
+		}))
+	);
+	const appearsRows = $derived(
+		data.artist.appearsOn.map((release) => ({
+			href: toAlbumHref(release),
+			kind: release.kind,
+			name: release.name,
+			trackCount: release.trackCount
+		}))
+	);
 </script>
 
 <svelte:head>
@@ -82,43 +118,29 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<div class="mast">
-	<h1>{data.artist.name}</h1>
-	<p class="sub">
-		<b>{formatCount(albumCount)}</b>
-		{albumCount === 1 ? 'album' : 'albums'} ·
-		<b>{formatCount(trackCount)}</b>
-		{trackCount === 1 ? 'track' : 'tracks'}
-	</p>
-</div>
+<Masthead title={data.artist.name}>
+	<CountLine
+		items={[
+			{ count: albumCount, label: 'album' },
+			{ count: trackCount, label: 'track' }
+		]}
+	/>
+</Masthead>
 
-<section aria-labelledby="h-albums">
-	<h2 id="h-albums" class="lbl">Albums</h2>
-	<AlbumList albums={data.artist.albums} />
-</section>
+<Section label="Albums" variant="tight">
+	<Ledger rows={albumRows} />
+</Section>
 
 {#if data.artist.appearsOn.length > 0}
-	<section aria-labelledby="h-comps">
-		<h2 id="h-comps" class="lbl">Compilations</h2>
-		<AlbumList albums={data.artist.appearsOn} />
-	</section>
+	<Section label="Compilations" variant="tight">
+		<Ledger rows={appearsRows} />
+	</Section>
 {/if}
 
 {#if data.recommendedArtists.length > 0}
-	<section class="afterthought" aria-labelledby="h-related">
-		<h2 id="h-related" class="cap dim">Related artists</h2>
-		<RelatedArtistList artists={data.recommendedArtists} />
-	</section>
+	<!-- the related line is an afterthought: it tucks in sooner than the
+	   ledgers, and its label wears the metadata voice, not the .lbl -->
+	<Section after label="Related artists" voice="cap">
+		<RelatedArtistList artists={data.recommendedArtists} toHref={toArtistHref} />
+	</Section>
 {/if}
-
-<style>
-	section {
-		margin-top: 4.5rem;
-	}
-
-	/* the related line is an afterthought: it tucks in sooner than the
-	   ledgers, and its label wears the metadata voice, not the .lbl */
-	.afterthought {
-		margin-top: 3.2rem;
-	}
-</style>

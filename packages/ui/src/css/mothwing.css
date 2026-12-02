@@ -1,0 +1,268 @@
+/*
+	Mothwing design system, base layer. Every canonical component carries
+	its styles scoped inside @fauxfetus/ui; this file keeps only what no
+	component can own alone — fonts/tokens/reset/base, the shared voices
+	several components render (.vh/.cap/.cap.dim/.tnum/.count/.kind/.note),
+	the one cross-component coupling (.byline a.dl, ReleaseByline sizing
+	DownloadLink's child), and the layout core: the rhythm tokens
+	(--rh-*, --beat-*) consumed by the page stack (.stack) — parent-owned
+	spacing, so components never carry outer margins (a retune is only
+	ever an incoming-beat --stack-gap). The app stylesheet imports it, so
+	prod cascade order is: base/shared first, page grammar after.
+*/
+
+/*
+	Mothwing design system — tokens + base layer. Doctrine + a11y rationale
+	live in AGENTS.md ("Design system — Mothwing"): acid is an interaction
+	color and a data-true tag, never decoration; body is 1rem everywhere so
+	the body-sized search input clears the 16px iOS focus-zoom floor.
+
+	Clickable things are uniform: every anchor and button rests in violet
+	and brightens to --violet-hi on hover and focus/attention states —
+	no inversions, no per-component hover palettes.
+*/
+
+@font-face {
+	font-family: 'Instrument Serif';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/instrument-serif-roman.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Instrument Serif';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/instrument-serif-italic.woff2') format('woff2');
+}
+
+/* Variable font: one file spans the weights in use (300/400/500). */
+@font-face {
+	font-family: 'Space Grotesk';
+	font-style: normal;
+	font-weight: 300 500;
+	font-display: swap;
+	src: url('/fonts/space-grotesk-variable.woff2') format('woff2');
+}
+
+:root {
+	color-scheme: dark;
+	--bg: #0e0f13;
+	--ink: #ece9f4;
+	--dim: #85819a;
+	--violet: #a79aff;
+	/* the hover/attention end of the interaction family */
+	--violet-hi: #c0b4ff;
+	--acid: #c8f449;
+	--hair: rgba(236, 233, 244, 0.14);
+	/* page-shell width; breathes wider at each breakpoint (set on body
+	 * below, consumed wherever a component needs the shell's measure) */
+	--shell: 36rem;
+
+	/* rhythm. --rh anchors on the body leading (1rem × 1.65): the
+	 * half-leading pause, then one leading. The --beat* steps are the
+	 * page's composed rhythm, consumed by the stack machinery (below) —
+	 * beat/beat-deep re-breathe at each breakpoint alongside the shell. */
+	--rh: 0.8rem;
+	--rh-1: 1.6rem;
+	--beat-list: 2.2rem;
+	--beat-aside: 3.2rem;
+	--beat-tight: 4.5rem;
+	--beat: 5rem;
+	--beat-foot: 6rem;
+	--beat-deep: 7rem;
+}
+
+* {
+	margin: 0;
+	box-sizing: border-box;
+}
+
+/* ── the page stack ─────────────────────────
+   Parent-owned rhythm (the owl): a .stack context spaces every pair of
+   flow children at its beat via --stack-gap. A context sets the default
+   (main, in app.css); a child that wants a different incoming beat sets
+   its own --stack-gap — never a margin of its own, so outer spacing
+   can't leak, collapse or double. Scripts render no box (JSON-LD is
+   only flow noise between the chrome and the first component) and
+   neither take nor hand on a beat. Declared at reset tier so any later
+   equal-tier voice still outranks the owl by cascade order. */
+.stack > :not(script) + :not(script) {
+	margin-block-start: var(--stack-gap, var(--beat));
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+/* The page shell: one centered column that breathes wider at each
+   breakpoint. The player pill floats outside it (position: fixed). */
+body {
+	background: var(--bg);
+	color: var(--ink);
+	font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+	font-size: 1rem;
+	line-height: 1.65;
+	max-width: var(--shell);
+	margin-inline: auto;
+	padding: 1.4rem 1.25rem calc(8.5rem + env(safe-area-inset-bottom));
+}
+
+/* every clickable thing rests violet and brightens on hover */
+a {
+	color: var(--violet);
+	text-decoration: none;
+}
+
+button {
+	font: inherit;
+	color: var(--violet);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+a:hover,
+button:hover {
+	color: var(--violet-hi);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+	outline: 2px solid var(--violet-hi);
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+
+/* acid splat #1: selection is an interaction color, on purpose */
+::selection {
+	background: var(--acid);
+	color: var(--bg);
+}
+
+button {
+	font: inherit;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+/* ── a11y utilities ─────────────────────────── */
+.vh {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* ── small shared voices ────────────────────── */
+/* tracked caps — nav and short labels only; body text never tracked */
+.cap {
+	font-size: 0.7rem;
+	font-weight: 500;
+	letter-spacing: 0.26em;
+	text-transform: uppercase;
+}
+
+.cap.dim {
+	color: var(--dim);
+}
+
+/* the dim voice is for labels; when a clickable thing wears it, it
+   presents violet like every link (and brightens on hover — the hover
+   must be re-declared in-voice, since a class-scoped rest color
+   outranks the global a/button:hover) */
+a.cap.dim,
+button.cap.dim {
+	color: var(--violet);
+}
+
+a.cap.dim:hover,
+button.cap.dim:hover {
+	color: var(--violet-hi);
+}
+
+/* every time/number column is honest about its width */
+.tnum {
+	font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* the acid data-true marker: compilation/split kind tags wherever a
+   release name leads — archive facts, appears-on rows, ledger mentions */
+.kind {
+	color: var(--acid);
+	font-family: 'Space Grotesk', system-ui, sans-serif;
+	font-size: 0.66rem;
+	font-style: normal;
+	font-weight: 500;
+	letter-spacing: 0.2em;
+	margin-left: 0.6rem;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+/* the trailing count: N tracks/albums beside a name — the dim texture,
+   one presentation everywhere; spacing comes from its own margin (the
+   archive rows' flex gap is gone for this reason) */
+.count {
+	color: var(--dim);
+	font-family: 'Space Grotesk', system-ui, sans-serif;
+	font-size: 0.75rem;
+	letter-spacing: 0.02em;
+	margin-left: 0.6rem;
+	opacity: 0.72;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums lining-nums;
+}
+
+@media (min-width: 48em) {
+	:root {
+		--shell: 44rem;
+		--beat: 6.5rem;
+		--beat-deep: 8rem;
+	}
+
+	body {
+		padding-top: 2rem;
+	}
+}
+
+@media (min-width: 64em) {
+	:root {
+		--shell: 72rem;
+		--beat: 7.5rem;
+		--beat-deep: 12rem;
+	}
+
+	body {
+		padding-inline: 3rem;
+		padding-block: 2.5rem calc(9rem + env(safe-area-inset-bottom));
+	}
+}
+
+.note {
+	font-family: 'Instrument Serif', Georgia, serif;
+	font-style: italic;
+	font-size: 1.05rem;
+	color: var(--dim);
+	margin-top: var(--rh);
+}
+
+/* ── byline-owned download stamping (@fauxfetus/ui ReleaseByline) ─
+   cross-component by design: ReleaseByline sizes DownloadLink's child
+   anchor so the violet download and the credit line read as one row —
+   small tracked caps next to body text never sat level. DownloadLink
+   keeps its own scoped block for the a.dl interaction voice. */
+.byline a.dl {
+	font-size: 1rem;
+	font-weight: 300;
+	white-space: nowrap;
+	padding-inline: 0.14em;
+	margin-inline: -0.14em;
+	padding-block: 0.35em;
+}
