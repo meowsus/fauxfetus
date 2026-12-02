@@ -19,7 +19,6 @@ export { default as NewsLedger } from './src/components/NewsLedger.svelte';
 export { default as NewsTeaser } from './src/components/NewsTeaser.svelte';
 export { default as NowPlaying } from './src/components/NowPlaying.svelte';
 export { default as Player } from './src/components/Player/index.svelte';
-export { default as PostKicker } from './src/components/PostKicker.svelte';
 export { default as RelatedArtistList } from './src/components/RelatedArtistList.svelte';
 export { default as ReleaseByline } from './src/components/ReleaseByline.svelte';
 export { default as Search } from './src/components/Search.svelte';

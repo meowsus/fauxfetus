@@ -20,3 +20,12 @@
 		<p>RelatedArtistList rides here.</p>
 	</Section>
 </Story>
+
+<Story name="Header rider (aside link)" asChild>
+	<Section class="news" label="News">
+		{#snippet aside()}
+			<a class="cap dim" href="/news/">all news →</a>
+		{/snippet}
+		<p>NewsTeaser rides here — the index link rides the header's right edge.</p>
+	</Section>
+</Story>

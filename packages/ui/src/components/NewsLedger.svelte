@@ -44,11 +44,11 @@
 			<ol class="entries">
 				{#each yearPosts as post (post.slug)}
 					<li>
-						<a href={toHref(post)}>
-							<span class="cap dim tnum dt">{formatDateMonthDay(post.date)}</span>
-							<h3>{post.title} →</h3>
-							<p class="excerpt">{post.excerpt}</p>
-						</a>
+						<span class="cap dim tnum dt">{formatDateMonthDay(post.date)}</span>
+						<h3>
+							<a href={toHref(post)}>{post.title}</a>
+						</h3>
+						<p class="excerpt">{post.excerpt}</p>
 					</li>
 				{/each}
 			</ol>
@@ -118,12 +118,11 @@
 		color: var(--dim);
 		margin-top: 0.3rem;
 		font-weight: 300;
-		max-width: 54ch;
 	}
 
-	/* the whole entry row is one clickable: the title rides the anchor's
-	   uniform violet, brightening on hover; the date and excerpt keep
-	   their dim label voices inside it */
+	/* only the title is clickable: it rides the anchor's uniform violet,
+	   brightening on hover; the date and excerpt keep their dim label
+	   voices outside the link */
 
 	@media (min-width: 48em) {
 		.entries h3 {
@@ -133,7 +132,7 @@
 
 	@media (min-width: 64em) {
 		/* each entry hangs its date in a left column, baseline-locked */
-		ol.entries a {
+		ol.entries > li {
 			display: grid;
 			grid-template-columns: 5.5rem minmax(0, 1fr);
 			column-gap: 2.5rem;
@@ -152,10 +151,8 @@
 			grid-column: 2;
 			grid-row: 1;
 		}
-
 		.entries .excerpt {
 			grid-column: 2;
-			max-width: 46ch;
 		}
 	}
 </style>

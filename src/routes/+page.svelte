@@ -68,14 +68,15 @@
 
 <!-- the side-two pause: this opener's deep rhythm is homepage-only page
 	grammar riding Section's class escape hatch (the incoming beat is
-	deliberately not the shared page beat) -->
+	deliberately not the shared page beat); the index link rides the
+	header's right edge — Section's aside snippet, release-byline grammar -->
 <Section class="news" label="News">
+	{#snippet aside()}
+		<a class="cap dim" href={resolve('news/')}>all news →</a>
+	{/snippet}
 	<NewsTeaser
 		posts={data.recentPosts}
 		toHref={(entry: { date: string; excerpt: string; slug: string; title: string }) =>
 			resolve(newsPath(entry.slug))}
 	/>
-	<p class="sec-foot">
-		<a class="cap dim" href={resolve('news/')}>all news →</a>
-	</p>
 </Section>

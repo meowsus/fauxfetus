@@ -8,18 +8,18 @@
 	// app-side — the layout resolves the mark, nav items and the search
 	// entry closure and passes them down.
 	interface Props {
-		/** Home visibility of the mark (the homepage shows the wordmark). */
-		showMark: boolean;
-		/** Base-bridged mark artwork and its resolved home href. */
-		markSrc: string;
+		/** The resolved home href. The mark always shows now — the wordmark
+		   on the homepage and this blob sit side by side without competing. */
 		markHref: string;
+		/** Base-bridged mark artwork. */
+		markSrc: string;
 		/** Caps nav items; counts are pre-rendered into the labels. */
 		items: { href: string; label: string }[];
 		/** Search result links: the app's placement-law closure. */
 		toSearchHref: (entry: SearchIndexEntry) => string;
 	}
 
-	let { items, markHref, markSrc, showMark, toSearchHref }: Props = $props();
+	let { items, markHref, markSrc, toSearchHref }: Props = $props();
 
 	const playerStore = getPlayerContext();
 	const playerActionsStore = getPlayerActions();
@@ -30,11 +30,9 @@
 </script>
 
 <header>
-	{#if showMark}
-		<a class="mark" aria-label="Faux Fetus home" href={markHref}>
-			<img alt="" decoding="async" height="300" src={markSrc} width="350" />
-		</a>
-	{/if}
+	<a class="mark" aria-label="Faux Fetus home" href={markHref}>
+		<img alt="" decoding="async" height="300" src={markSrc} width="350" />
+	</a>
 	<nav aria-label="Main">
 		<ul>
 			{#each items as item (item.href)}
@@ -53,7 +51,7 @@
 	header {
 		padding-top: 1.1rem;
 		display: grid;
-		grid-template-columns: 2.25rem minmax(0, 1fr);
+		grid-template-columns: 2rem minmax(0, 1fr);
 		grid-template-rows: minmax(2.25rem, auto) auto;
 		column-gap: 1.1rem;
 	}
@@ -66,7 +64,9 @@
 		align-self: stretch;
 	}
 
-	/* mark.svg: white blob, lettering knocked out against the page bg */
+	/* mark.svg: white blob, lettering knocked out against the page bg;
+	   always visible, plain white (the homepage keeps its dimmed wordmark
+	   below — the blob is the one white accent in the top band) */
 	.mark img {
 		position: absolute;
 		inset: 0;
@@ -128,7 +128,7 @@
 		/* masthead: mark column = nav row + search row exactly; fixed track
 		   heights keep the header at its original size */
 		header {
-			grid-template-columns: 5.25rem minmax(0, 1fr);
+			grid-template-columns: 4.75rem minmax(0, 1fr);
 			grid-template-rows: 2.25rem 3rem;
 			column-gap: 2rem;
 		}

@@ -45,12 +45,7 @@
 <Breadcrumb items={breadcrumb} />
 
 <Masthead title="news">
-	<CountLine
-		items={[
-			{ after: 'since the relaunch', count: data.posts.length, label: 'post' },
-			{ after: 'every one, nothing trimmed' }
-		]}
-	/>
+	<CountLine items={[{ count: data.posts.length, label: 'post' }]} />
 </Masthead>
 
 <NewsLedger

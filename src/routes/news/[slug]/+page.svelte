@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { Breadcrumb } from '@fauxfetus/ui';
+	import { formatDateLong } from '@fauxfetus/ui';
 	import { JsonLd } from '@fauxfetus/ui';
 	import { Ledger } from '@fauxfetus/ui';
-	import { Masthead } from '@fauxfetus/ui';
-	import { PostKicker } from '@fauxfetus/ui';
 	import { Section } from '@fauxfetus/ui';
 	import {
 		canonicalUrl,
@@ -60,9 +59,11 @@
 
 <Breadcrumb items={breadcrumbItems} />
 
-<PostKicker date={data.post.date} href={resolve('news/')} label="News" />
+<!-- the title header is deleted by design: the breadcrumb trail carries
+     the page and the way back; this hidden h1 keeps the outline intact -->
+<h1 class="vh">{data.post.title}</h1>
 
-<Masthead title={data.post.title} />
+<p class="dateline"><time datetime={data.post.date}>{formatDateLong(data.post.date)}</time></p>
 
 <div class="prose">
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- server-rendered markdown, trusted at build time -->
@@ -76,3 +77,7 @@
 		<Ledger rows={data.mentionRows} />
 	</Section>
 {/if}
+
+<!-- the one way back: the post has no headline to leave from, so the
+     page closes on the same quiet escape-hatch voice the error page uses -->
+<p class="endcap"><a class="cap dim" href={resolve('/news')}>← all news</a></p>

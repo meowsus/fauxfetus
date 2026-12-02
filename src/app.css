@@ -27,19 +27,63 @@ main + footer {
 	--stack-gap: var(--beat-deep);
 }
 
-.sec-foot {
-	margin-top: var(--beat-list);
-}
-
-/* post prose — the reading column: no size override, plain canonical
-   links (mothwing's global <a> grammar) */
+/* post prose — the reading column: no width cap in this design; the
+   type breathes with the viewport instead (fluid size so full-flow
+   lines stay trackable on wide screens, never below the reader's 1rem
+   floor), pretty wraps to avoid widow lines, canonical links ride
+   mothwing's global <a> grammar */
 .prose {
 	--stack-gap: var(--beat-list);
-	max-width: 62ch;
+	overflow-wrap: break-word;
+	font-size: clamp(1rem, 0.9rem + 0.42vw, 1.1875rem);
 }
 
-.prose p + p {
-	margin-top: 1.2em;
+.prose p {
+	text-wrap: pretty;
+}
+
+/* one blank line between blocks; lists hang tighter between items */
+.prose > * + * {
+	margin-top: 1.5em;
+}
+
+.prose ul {
+	padding-inline-start: 1.5rem;
+}
+
+.prose li + li {
+	margin-top: 0.5em;
+}
+
+.prose li::marker {
+	color: var(--dim);
+}
+
+/* the post's head slot: the publication date takes the masthead's
+   place (the title header is gone — the breadcrumb trail carries the
+   title, and the page keeps a visually-hidden h1 for its outline);
+   serif, matching the index ledger's year headings, riding the dim
+   label register so the ink stays with the prose body */
+.dateline {
+	--stack-gap: 3.2rem;
+	color: var(--dim);
+	font-family: 'Instrument Serif', Georgia, serif;
+	font-weight: 400;
+	font-size: 2.1rem;
+	line-height: 1;
+	letter-spacing: -0.01em;
+}
+
+@media (min-width: 48em) {
+	.dateline {
+		--stack-gap: 4.2rem;
+	}
+}
+
+@media (min-width: 64em) {
+	.dateline {
+		--stack-gap: 5.5rem;
+	}
 }
 
 /* the error page's escape hatch — the one "way back" without a

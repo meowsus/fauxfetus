@@ -80,7 +80,6 @@
 	items={navItems}
 	markHref={resolve('/')}
 	markSrc={asset('icons/mark.svg')}
-	showMark={page.url.pathname !== '/'}
 	toSearchHref={(entry: SearchIndexEntry) => resolve(searchEntryPath(entry))}
 />
 

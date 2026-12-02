@@ -43,7 +43,6 @@
 		]}
 		markHref="/"
 		markSrc="/icons/mark.svg"
-		showMark={true}
 		toSearchHref={(entry: SearchIndexEntry) => `/artists/${entry.slug}`}
 	/>
 </Story>

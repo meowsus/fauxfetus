@@ -35,14 +35,18 @@
 		font-style: italic;
 		font-size: 1.2rem;
 		color: var(--dim);
-		/* subtitle: hangs beneath the wordmark, not above it */
-		margin-top: 1.05rem;
+		/* subtitle: hangs beneath the wordmark, not above it — hugs it on
+		   small screens, roomier once the masthead grid takes over */
+		margin-top: 0.5rem;
 	}
 
-	/* the home wordmark; other pages' mastheads bring their own typography */
+	/* the home wordmark; other pages' mastheads bring their own typography.
+	   It wears the dim voice so the always-on white mark leads the top
+	   band and the big serif doesn't shout over the header. */
 	.hero h1 {
 		font-family: 'Instrument Serif', Georgia, serif;
 		font-weight: 400;
+		color: var(--dim);
 		font-size: clamp(4rem, 17vw, 8.5rem);
 		line-height: 0.92;
 		letter-spacing: -0.01em;
@@ -56,7 +60,7 @@
 	.tagline {
 		color: var(--dim);
 		font-weight: 300;
-		margin-top: 1.6rem;
+		margin-top: 1rem;
 		text-wrap: balance;
 	}
 
@@ -65,15 +69,22 @@
 			padding-block: 6rem 1.5rem;
 		}
 
-		/* freeform text gets a reading measure only when there's room */
+		/* the tablet band breathes full-shell: once the reading cap is gone
+		   balance would still hold the text in a half-width even block, so
+		   release it here; the masthead column sets it again at 64em */
 		.tagline {
-			max-width: 54ch;
+			text-wrap: wrap;
 		}
 	}
 
 	@media (min-width: 64em) {
+		/* the masthead's own narrow column sets the measure — the only
+		   reading cap in the hero; below 64em the type breathes with the
+		   shell (mothwing's no-measure stance) */
 		.tagline {
 			max-width: 38ch;
+			margin-top: 1.6rem;
+			text-wrap: balance;
 		}
 
 		/* masthead: title left, annotation right, baseline-locked */
@@ -95,6 +106,7 @@
 		.eyebrow {
 			grid-column: 1;
 			grid-row: 2;
+			margin-top: 1.05rem;
 		}
 
 		.tagcol {
