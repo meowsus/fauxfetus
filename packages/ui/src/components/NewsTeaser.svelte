@@ -73,8 +73,27 @@
 		text-wrap: balance;
 	}
 
-	/* title links ride mothwing's uniform clickable grammar (violet rest,
-	   brighter-violet hover) */
+	/* display headlines rest ink on pointer devices — the recipe is
+	   “ink at rest, violet on intent”: the serif headline is the band's
+	   content, and the excerpt beneath it is already dim — a violet rest
+	   over that reads louder than the news should. The uniform violet
+	   rest IS the touch grammar (hover never arrives on coarse pointers,
+	   so the color stays the only affordance signal there). Focus keeps
+	   the shared outline; hover re-declared in-voice, since the scoped
+	   rest rule would otherwise outrank the global a:hover. */
+	.newslist h3 a {
+		color: var(--ink);
+	}
+
+	.newslist h3 a:hover {
+		color: var(--violet-hi);
+	}
+
+	@media (hover: none), (pointer: coarse) {
+		.newslist h3 a {
+			color: var(--violet);
+		}
+	}
 
 	.newslist .excerpt {
 		font-family: 'Instrument Serif', Georgia, serif;

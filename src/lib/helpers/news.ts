@@ -45,7 +45,7 @@ import type {
 	PostMusicEntry,
 	PostReleasesGroup
 } from './news-types.js';
-import { albumPath, artistPath, compilationPath, newsPath, rootPath } from './paths.js';
+import { albumPath, artistPath, compilationPath, rootPath } from './paths.js';
 
 export type {
 	NewsPost,
@@ -197,7 +197,6 @@ export function getRecentReleaseGroups(posts: NewsPostMetadata[]): NewsReleaseGr
 		if (items.length > 0) {
 			groups.push({
 				date: post.date,
-				href: rootPath(newsPath(post.slug)),
 				items,
 				slug: post.slug
 			});

@@ -6,13 +6,12 @@
 	// skeletons. Flat mode renders ul.music (em-dash serif rows — the
 	// artist pages' release indexes and the news post's catalog mentions);
 	// grouped mode renders ol.ledger, the homepage's date-stamped
-	// "Recently added" grammar (hairline date rows, hanging violet caps,
-	// two-up items at width). Skeletons and the rider voice (.albs) live
-	// in the scoped block below; row links ride mothwing's uniform
-	// clickable grammar. Trailing-fact voices (.count/.kind) stay shared
-	// in mothwing.css. The track-count fact rides only the artist detail
-	// pages' rows, bare — “12”, never “12 tracks”; every other ledger
-	// renders name-only. The em-dash rides outside the rider anchor.
+	// "Recently added" grammar (hairline date rows, hanging dim caps,
+	// balanced two-up items at width). Skeletons and the rider voice
+	// (.albs) live in the scoped block below; row links ride mothwing's
+	// uniform clickable grammar — with two display-register exceptions
+	// (see the .albs rule): riders rest dim, and group dates ride
+	// .cap.dim because labels are not clickable.
 	/** A release row: leads with the release name. kind = first-class
 	 *  release (acid tag, anonymous at /compilations/); absent = own
 	 *  album. Hrefs are resolved app-side. trackCount is present only on
@@ -48,8 +47,6 @@
 		groups?: {
 			/** ISO date — drives both the cap and its <time>. */
 			date: string;
-			/** Resolved post permalink — the cap's href. */
-			href: string;
 			rows: LedgerRow[];
 			slug: string;
 		}[];
@@ -92,12 +89,10 @@
 	<ol class="ledger">
 		{#each groups as group (group.slug)}
 			<li>
-				<p class="ledger-date">
-					<a class="cap" href={group.href}>
-						<time datetime={group.date}>{formatDateShort(group.date)}</time>
-					</a>
+				<p class="ledger-date cap dim">
+					<time datetime={group.date}>{formatDateShort(group.date)}</time>
 				</p>
-				<ul>
+				<ul class:solo={group.rows.length === 1}>
 					{#each group.rows as item (item.key ?? item.href)}{@render row(item)}{/each}
 				</ul>
 			</li>
@@ -139,7 +134,9 @@
 	}
 
 	/* the album rider beside a mentioning artist: serif italic dim; the
-	   rider links ride the uniform clickable grammar */
+	   riders rest dim too — they're texture beside the lead name, so the
+	   violet rest that rides the global anchor is overridden here (labels
+	   of the band's one violet voice); pointer intent brightens */
 	.albs {
 		color: var(--dim);
 		font-family: 'Instrument Serif', Georgia, serif;
@@ -147,8 +144,16 @@
 		font-style: italic;
 	}
 
-	/* grouped mode — hairline date rows, dates hanging left in violet
-	   caps, em-dash items two-up inside each date */
+	.albs a {
+		color: var(--dim);
+	}
+
+	.albs a:hover {
+		color: var(--violet-hi);
+	}
+
+	/* grouped mode — hairline date rows, dim caps; em-dash items fill
+	   balanced columns inside each date at width */
 	ol.ledger {
 		list-style: none;
 		padding: 0;
@@ -159,13 +164,14 @@
 		margin-top: 3rem;
 	}
 
-	.ledger-date .cap {
+	.ledger-date {
 		font-variant-numeric: tabular-nums lining-nums;
 		letter-spacing: 0.14em;
 	}
 
-	/* date caps are clickable — violet at rest (global), brighter on
-	   hover (global); the old ink-reversal hover is retired */
+	/* dates ride the .cap.dim voice — labels are not clickable, so they
+	   present dim like every other label (the violet caps they used to
+	   wear predate the one-violet-voice-per-band homepage grammar) */
 
 	ol.ledger ul {
 		list-style: none;
@@ -199,7 +205,11 @@
 	}
 
 	@media (min-width: 64em) {
-		/* dates hang in the left margin, items flow right */
+		/* dates hang in the left margin, items fill balanced columns —
+		   CSS columns, not a grid: items are column-major and each
+		   column's height is independent, so a multi-line row never
+		   stretches the row beside it, and odd counts just end the
+		   columns unevenly instead of leaving trailing holes */
 		ol.ledger {
 			margin-top: 1.5rem;
 		}
@@ -220,13 +230,22 @@
 		ol.ledger ul {
 			margin-top: 0;
 			font-size: 1.6rem;
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 1rem 2.5rem;
+			columns: 2;
+			column-gap: 2.5rem;
 		}
 
 		ol.ledger ul li {
+			/* inter-item spacing rides margin-bottom so a column's top
+			   stays flush with its sibling's top */
 			margin-top: 0;
+			margin-bottom: 0.55rem;
+			break-inside: avoid;
+		}
+
+		/* a group with one lone row gives that row the whole width —
+		   no empty right half parked beside it */
+		ol.ledger ul.solo {
+			columns: 1;
 		}
 	}
 </style>

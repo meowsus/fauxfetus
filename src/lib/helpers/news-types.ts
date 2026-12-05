@@ -80,8 +80,6 @@ export interface NewsReleaseGroup {
 	/** Full-stem post slug: permalinking at /news/<slug>/ */
 	slug: string;
 
-	/** Resolved post permalink — the group date's href. */
-	href: string;
 	date: string;
 	items: NewsReleaseItem[];
 }

@@ -65,13 +65,16 @@
 		groups={[
 			{
 				date: '2026-11-29',
-				href: '/news/2026-11-29-workbench-hygiene/',
 				rows: [
 					{
 						href: '/artists/welcome-wizard/',
-						key: 'welcome-wizard/phosphor-veil',
+						key: 'welcome-wizard/',
 						name: 'Welcome Wizard',
-						riders: [{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil' }]
+						riders: [
+							{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil' },
+							{ href: '/artists/welcome-wizard/gate-thresher/', name: 'Gate Thresher' },
+							{ href: '/artists/welcome-wizard/low-orbit-hymns/', name: 'Low Orbit Hymns' }
+						]
 					},
 					{ href: '/artists/j-mono/', key: 'j-mono/', name: 'J. Mono', tag: 'new artist' }
 				],
@@ -79,7 +82,6 @@
 			},
 			{
 				date: '2026-11-14',
-				href: '/news/2026-11-14-compilation/',
 				rows: [
 					{
 						href: '/compilations/faux-fetus-volume-one/',

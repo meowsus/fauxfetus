@@ -19,7 +19,13 @@
 
 	Clickable things are uniform: every anchor and button rests in violet
 	and brightens to --violet-hi on hover and focus/attention states —
-	no inversions, no per-component hover palettes.
+	no inversions, no per-component hover palettes. Two documented
+	display-register exceptions carve texture out of the rest state:
+	Ledger's rider links (.albs a) rest dim — riders are texture beside
+	the lead name — and NewsTeaser's homepage headlines rest ink on
+	pointer devices (touch devices, where hover never arrives, keep the
+	violet rest as the sole affordance signal); both ride the shared
+	brighten-on-hover.
 */
 
 @font-face {
