@@ -14,7 +14,7 @@
 		logPlayerEvent,
 		type PlayerDiagData
 	} from '../../helpers/player-diagnostics';
-	import { sampleRadioPlaylist, RADIO_PLAYLIST_SIZE } from '../../helpers/radio';
+	import { sampleRadioPlaylist, RADIO_PLAYLIST_SIZE, startRadio } from '../../helpers/radio';
 
 	// Presentational player: the bar's track link resolves app-side and the
 	// closure rides in (the queue rows are context-driven play triggers).
@@ -581,9 +581,15 @@
 		diagFeedbackTimer = setTimeout(() => (diagFeedback = null), 1600);
 	}
 
-	// Radio entry points are startRadio() in #lib/helpers, invoked from the
-	// navbar Radio button; the in-player "Radio Mode" button was removed
-	// in the IA rework (one global trigger, available on every page).
+	function beginRadio(): void {
+		void startRadio(playerStore, $playerActionsStore);
+	}
+
+	// Radio entry points: startRadio() from #lib/helpers, invoked from this
+	// file's two chrome states — the dock's idle stub (cold player) and the
+	// queue-head slot (warm queue, when it isn't already radio). The navbar
+	// button and the original in-player "Radio Mode" button went in the
+	// dock and IA reworks; one trigger per player state, on every page.
 </script>
 
 <svelte:window
@@ -605,9 +611,10 @@
 	}}
 />
 
-{#if currentTrack}
-	<div class="dock">
-		<!-- eslint-disable svelte/no-inline-styles -- the live progress percentage feeds the gradient via the custom property; the style: directive and setProperty are also flagged, and typed attr() isn't shipped across browsers -->
+<div class="dock">
+	{#if currentTrack}
+		<!-- eslint-disable svelte/no-inline-styles --
+		     the live progress percentage feeds the gradient via the custom property; the style: directive and setProperty are also flagged, and typed attr() isn't shipped across browsers -->
 		<aside
 			bind:this={plateEl}
 			style="--p: {progress}%"
@@ -620,6 +627,11 @@
 					<p class="q-head cap">
 						<span>
 							Queue&nbsp;<span class="tnum">{(currentIndex ?? 0) + 1} / {playlist.length}</span>
+							{#if $playerStore.isRadio}
+								<span class="mode">· radio</span>
+							{:else}
+								<button aria-label="Start radio" onclick={beginRadio} type="button">· radio</button>
+							{/if}
 						</span>
 						<button
 							class="diag"
@@ -767,11 +779,20 @@
 			</div>
 		</aside>
 		<!-- eslint-enable svelte/no-inline-styles -->
-	</div>
-{/if}
+	{:else}
+		<button class="stub" class:busy={$playerStore.isLoading} onclick={beginRadio} type="button">
+			<span class="word">Listen to the radio</span>
+			<span class="play glyph" aria-hidden="true">
+				<svg aria-hidden="true" fill="currentColor" height="14" viewBox="0 0 24 24" width="14">
+					<path d="M8 5.4v13.2L19.5 12z" />
+				</svg>
+			</span>
+		</button>
+	{/if}
+</div>
 
 <style>
-	/* ── floating pill player — the one piece of glass in the design ── */
+	/* ── floating dock: the pill — and in its seat, the idle radio stub ── */
 	.dock {
 		position: fixed;
 		z-index: 10;
@@ -784,6 +805,61 @@
 	/* The pill is the whole player: collapsed it is the familiar capsule;
 	 * expanded it grows upward into a plate with the queue riding inside
 	 * and the bar row holding the capsule bottom in place. */
+
+	/* ── idle stub — the dock's cold state ──
+	 * nothing playing, the dock is not empty: a quiet capsule sits in the
+	 * pill's own seat — a serif "Listen to the radio" and, after it, the
+	 * pill's play button. Tapping it starts a radio session and the stub
+	 * hands its place to the real pill.
+	 * Same glass family (radius/bar tint/blur/border), no queue slot. */
+	.stub {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		width: fit-content;
+		margin-inline: auto;
+		/* left breathes longer, right hugs the glyph — the pill's own
+		 * bar padding mirrors this (1.1rem cap side) */
+		padding: 0.4rem 0.4rem 0.4rem 1.1rem;
+		background: rgb(19 20 27 / 0.93);
+		backdrop-filter: blur(18px);
+		border: 1px solid rgb(236 233 244 / 0.24);
+		/* the pill's capsule radius */
+		border-radius: 2.16rem;
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+	}
+
+	/* the serif word rides the pill's track voice; ink at rest — hovering
+	 * anywhere on the capsule brightens word and glyph in violet */
+	.stub .word {
+		font-family: 'Instrument Serif', Georgia, serif;
+		font-style: italic;
+		font-size: 1.15rem;
+		line-height: 1.2;
+		color: var(--ink);
+	}
+
+	.stub:hover .word {
+		color: var(--violet-hi);
+	}
+
+	.stub:hover .glyph.play {
+		background: var(--violet-hi);
+	}
+
+	/* cold-cache fetch in flight: the trigger rests quietly dim */
+	.stub.busy {
+		opacity: 0.6;
+	}
+
+	/* queue-head mode slot: names the queue's kind — an acid data-true tag
+	 * for a live radio sample, and the way in (a uniform violet button, via
+	 * the global button grammar) when the queue belongs to a release */
+	.q-head .mode {
+		margin-left: 0.45rem;
+		color: var(--acid);
+	}
+
 	.player {
 		display: flex;
 		flex-direction: column;

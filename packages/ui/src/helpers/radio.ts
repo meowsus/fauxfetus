@@ -100,8 +100,9 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 }
 
 /**
- * Start Radio Mode from anywhere (the navbar Radio button is the only
- * built-in trigger since the IA rework). No-ops while a radio session is
+ * Start Radio Mode from anywhere (the player's idle dock stub and the
+ * queue-head slot are the built-in triggers since the dock rework). No-ops
+ * while a radio session is
  * actively playing or a cold-cache fetch is still loading — a paused or
  * idle radio session re-samples; otherwise samples a fresh playlist from
  * the client-side track cache — fetching /data/tracks.json once when the

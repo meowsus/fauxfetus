@@ -1,8 +1,6 @@
 <script lang="ts">
 	import type { SearchIndexEntry } from '@fauxfetus/data-generator';
-	import { getPlayerActions, getPlayerContext } from '../../context/player';
 	import Search from '../Search.svelte';
-	import { startRadio } from '../../helpers/radio';
 
 	// Presentational header: kit state (route, counts) and URL law stay
 	// app-side — the layout resolves the mark, nav items and the search
@@ -20,13 +18,6 @@
 	}
 
 	let { items, markHref, markSrc, toSearchHref }: Props = $props();
-
-	const playerStore = getPlayerContext();
-	const playerActionsStore = getPlayerActions();
-
-	function handleRadioStart(): void {
-		void startRadio(playerStore, $playerActionsStore);
-	}
 </script>
 
 <header>
@@ -38,7 +29,6 @@
 			{#each items as item (item.href)}
 				<li><a href={item.href}>{item.label}</a></li>
 			{/each}
-			<li><button onclick={handleRadioStart} type="button">Radio</button></li>
 		</ul>
 	</nav>
 	<Search {toSearchHref} />
@@ -96,9 +86,9 @@
 
 	/* caps are the nav's voice (repetition is the point); 0.55em vertical
 	   padding makes the whole header an honest touch target; color rides
-	   mothwing's uniform clickable grammar (violet rest, brighter hover) */
-	nav[aria-label='Main'] a,
-	nav[aria-label='Main'] button {
+	   mothwing's uniform clickable grammar (violet rest, brighter hover).
+	   Links only — the radio trigger lives in the player's dock, not here. */
+	nav[aria-label='Main'] a {
 		font-size: 0.7rem;
 		font-weight: 500;
 		letter-spacing: 0.26em;
@@ -109,8 +99,7 @@
 
 	/* re-declared in-voice: the (0,1,2)-tier rest rule outranks the global
 	   button:hover */
-	nav[aria-label='Main'] a:hover,
-	nav[aria-label='Main'] button:hover {
+	nav[aria-label='Main'] a:hover {
 		color: var(--violet-hi);
 	}
 
