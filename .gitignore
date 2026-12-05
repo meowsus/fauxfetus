@@ -25,6 +25,8 @@ static/audio
 static/data
 # Agents
 .pi-lens/
+# Agent screenshots (visual-verification artifacts; never shipped or committed)
+.ffshots/
 
 *storybook.log
 storybook-static
