@@ -7,12 +7,14 @@
 	// data. One waypoint anchor namespace per placement ('artists' /
 	// 'compilations'); hrefs are resolved app-side.
 	/** One archive row: the href is resolved app-side. Artist rows carry
-	 *  their album count (shown only above one — a multi-record artist is
-	 *  the archive's signal); first-class release rows carry the acid kind
-	 *  marker + real track count. */
+	 *  their page's item count — own albums + comp/split placements, the
+	 *  entries the artist detail page displays (shown only above one: a
+	 *  multi-record artist is the archive's signal). First-class release
+	 *  rows carry the acid kind marker — track counts live on the artist
+	 *  detail pages, never here; artist-row figures are bare. */
 	type ArchiveItem =
-		| { albumCount: number; name: string; slug: string }
-		| { kind: CompilationKind; name: string; slug: string; trackCount: number };
+		| { itemCount: number; name: string; slug: string }
+		| { kind: CompilationKind; name: string; slug: string };
 
 	interface Props {
 		/** Letter-waypoint anchor prefix: 'artists' → #artists-b. */
@@ -37,12 +39,8 @@
 						<a href={toHref(item)}>{item.name}</a>
 						{#if 'kind' in item}
 							<span class="kind">{item.kind}</span>
-							<span class="count">
-								{item.trackCount}
-								{item.trackCount === 1 ? 'track' : 'tracks'}
-							</span>
-						{:else if item.albumCount > 1}
-							<span class="count">{item.albumCount}</span>
+						{:else if item.itemCount > 1}
+							<span class="count">{item.itemCount}</span>
 						{/if}
 					</li>
 				{/each}

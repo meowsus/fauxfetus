@@ -10,15 +10,18 @@
 	// two-up items at width). Skeletons and the rider voice (.albs) live
 	// in the scoped block below; row links ride mothwing's uniform
 	// clickable grammar. Trailing-fact voices (.count/.kind) stay shared
-	// in mothwing.css. The em-dash rides outside the rider anchor.
+	// in mothwing.css. The track-count fact rides only the artist detail
+	// pages' rows, bare — “12”, never “12 tracks”; every other ledger
+	// renders name-only. The em-dash rides outside the rider anchor.
 	/** A release row: leads with the release name. kind = first-class
 	 *  release (acid tag, anonymous at /compilations/); absent = own
-	 *  album. Hrefs are resolved app-side. */
+	 *  album. Hrefs are resolved app-side. trackCount is present only on
+	 *  the artist detail pages' rows — other callers render name-only. */
 	interface ReleaseRow {
 		href: string;
 		kind?: CompilationKind;
 		name: string;
-		trackCount: number;
+		trackCount?: number;
 	}
 
 	/** An artist-fronted row: the mentioning artist with a data-true tag
@@ -26,7 +29,7 @@
 	interface ArtistRow {
 		href: string;
 		name: string;
-		riders?: { href: string; name: string; trackCount: number }[];
+		riders?: { href: string; name: string; trackCount?: number }[];
 		tag?: string;
 	}
 
@@ -58,7 +61,7 @@
 </script>
 
 {#snippet count(trackCount: number)}
-	<span class="count">{trackCount} {trackCount === 1 ? 'track' : 'tracks'}</span>
+	<span class="count">{trackCount}</span>
 {/snippet}
 
 {#snippet row(item: LedgerRow)}
@@ -72,7 +75,7 @@
 						—
 						<a href={rider.href}>
 							{rider.name}
-							{@render count(rider.trackCount)}
+							{#if 'trackCount' in rider}{@render count(rider.trackCount)}{/if}
 						</a>
 					{/each}
 				</span>
@@ -80,7 +83,7 @@
 		{:else}
 			<a href={item.href}>{item.name}</a>
 			{#if item.kind}<span class="kind">{item.kind}</span>{/if}
-			{@render count(item.trackCount)}
+			{#if 'trackCount' in item}{@render count(item.trackCount)}{/if}
 		{/if}
 	</li>
 {/snippet}

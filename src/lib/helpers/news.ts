@@ -154,8 +154,7 @@ function collectArtistItems(group: PostArtistGroup, seen: Set<string>): NewsRele
 			artistSlug: group.artistSlug,
 			releaseHref: rootPath(albumPath(group.artistSlug, album.slug)),
 			releaseName: album.name,
-			releaseSlug: album.slug,
-			trackCount: album.trackCount
+			releaseSlug: album.slug
 		});
 	}
 
@@ -177,8 +176,7 @@ function collectReleaseItems(group: PostReleasesGroup, seen: Set<string>): NewsR
 			kind: release.kind,
 			releaseHref: rootPath(compilationPath(release.slug)),
 			releaseName: release.name,
-			releaseSlug: release.slug,
-			trackCount: release.trackCount
+			releaseSlug: release.slug
 		});
 	}
 

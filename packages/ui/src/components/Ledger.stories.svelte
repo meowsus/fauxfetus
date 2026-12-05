@@ -11,9 +11,11 @@
 <!-- One row grammar over both catalog skeletons: flat ul.music rows (the
      artist pages' release indexes, the news post's catalog mentions) and
      the grouped ol.ledger homepage grammar. Release rows lead with the
-     name; artist rows front riders or the data-true new-artist tag. -->
+     name; artist rows front riders or the data-true new-artist tag.
+     Track-count facts ride only the artist detail pages — every other
+     ledger renders name-only. -->
 
-<Story name="Flat release rows" asChild>
+<Story name="Flat rows: artist release index (counts)" asChild>
 	<Ledger
 		rows={[
 			{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil', trackCount: 8 },
@@ -21,9 +23,23 @@
 				href: '/compilations/faux-fetus-volume-one/',
 				kind: 'compilation',
 				name: 'Faux Fetus Volume One',
-				trackCount: 12
+				trackCount: 2
 			},
 			{ href: '/artists/bornpilot/low-orbit/', name: 'Low Orbit', trackCount: 1 }
+		]}
+	/>
+</Story>
+
+<Story name="Flat rows: news mentions (name-only)" asChild>
+	<Ledger
+		rows={[
+			{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil' },
+			{
+				href: '/compilations/faux-fetus-volume-one/',
+				kind: 'compilation',
+				name: 'Faux Fetus Volume One'
+			},
+			{ href: '/artists/bornpilot/low-orbit/', name: 'Low Orbit' }
 		]}
 	/>
 </Story>
@@ -35,8 +51,8 @@
 				href: '/artists/welcome-wizard/',
 				name: 'Welcome Wizard',
 				riders: [
-					{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil', trackCount: 8 },
-					{ href: '/artists/welcome-wizard/low-orbit/', name: 'Low Orbit', trackCount: 1 }
+					{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil' },
+					{ href: '/artists/welcome-wizard/low-orbit/', name: 'Low Orbit' }
 				]
 			},
 			{ href: '/artists/j-mono/', name: 'J. Mono', tag: 'new artist' }
@@ -55,13 +71,7 @@
 						href: '/artists/welcome-wizard/',
 						key: 'welcome-wizard/phosphor-veil',
 						name: 'Welcome Wizard',
-						riders: [
-							{
-								href: '/artists/welcome-wizard/phosphor-veil/',
-								name: 'Phosphor Veil',
-								trackCount: 8
-							}
-						]
+						riders: [{ href: '/artists/welcome-wizard/phosphor-veil/', name: 'Phosphor Veil' }]
 					},
 					{ href: '/artists/j-mono/', key: 'j-mono/', name: 'J. Mono', tag: 'new artist' }
 				],
@@ -74,8 +84,7 @@
 					{
 						href: '/compilations/faux-fetus-volume-one/',
 						kind: 'compilation',
-						name: 'faux fetus volume one',
-						trackCount: 19
+						name: 'faux fetus volume one'
 					}
 				],
 				slug: '2026-11-14-compilation'

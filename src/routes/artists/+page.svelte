@@ -50,13 +50,9 @@
 <Breadcrumb items={breadcrumbItems} />
 
 <Masthead title="artists">
-	<CountLine
-		items={[
-			{ count: data.artistCount, label: 'artist' },
-			{ count: data.albumCount, label: 'album' },
-			{ count: data.compilationCount, label: 'compilation' }
-		]}
-	/>
+	<!-- the index mast names the archive's scope only; per-artist depth
+	     lives beside each row (and per-release on the pages themselves) -->
+	<CountLine items={[{ count: data.artistCount, label: 'artist' }]} />
 </Masthead>
 
 <ArchiveList

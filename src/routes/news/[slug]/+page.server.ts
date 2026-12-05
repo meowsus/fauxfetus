@@ -31,8 +31,7 @@ export const load: PageServerLoad = async ({ params }) => {
 						name: group.artistName,
 						riders: group.albums.map((album) => ({
 							href: album.href,
-							name: album.name,
-							trackCount: album.trackCount
+							name: album.name
 						}))
 					}
 				]
@@ -40,8 +39,7 @@ export const load: PageServerLoad = async ({ params }) => {
 					href: release.href,
 					key: `mention-${gi}-${ri}`,
 					kind: release.kind,
-					name: release.name,
-					trackCount: release.trackCount
+					name: release.name
 				}))
 	);
 	const mentionRows = mentionRowGroups.flat();

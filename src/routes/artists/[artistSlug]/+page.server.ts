@@ -29,6 +29,21 @@ export const load: PageServerLoad = async ({ params }) => {
 		catalog.artists.map((a) => [a.slug, { albumCount: a.albums.length, name: a.name }])
 	);
 
+	// Comp/split placements resolve against their release record. The
+	// row fact — and the mast's placement figure — is the ARTIST's own
+	// track count on that release, so the body's placement rows sum to
+	// the header's track figure (never the release's full tracklist).
+	const placementSlices = fullArtist.appearsOn.map((listing) => {
+		const perLoad = releaseBySlug.get(listing.slug);
+		return {
+			kind: listing.kind,
+			name: listing.name,
+			slug: listing.slug,
+			trackCount:
+				perLoad?.tracks.filter((track) => track.artistSlug === fullArtist.slug).length ?? 0
+		};
+	});
+
 	const artist = {
 		albums: fullArtist.albums.map((album) => ({
 			artistSlug: album.artistSlug,
@@ -36,26 +51,12 @@ export const load: PageServerLoad = async ({ params }) => {
 			slug: album.slug,
 			trackCount: album.tracks.length
 		})),
-		appearsOn: fullArtist.appearsOn.map((listing) => {
-			const perLoad = releaseBySlug.get(listing.slug);
-			return {
-				kind: listing.kind,
-				name: listing.name,
-				slug: listing.slug,
-				trackCount: perLoad?.tracks.length ?? 0
-			};
-		}),
+		appearsOn: placementSlices,
 		// The performer's own track count across those comp/split
 		// placements — the "2 Tracks" half of the mast stat line's track
-		// figure (the rows above show each release's total tracklist, not
-		// the artist's slice of it).
+		// figure.
 		name: fullArtist.name,
-		placementTrackCount: fullArtist.appearsOn.reduce((sum, listing) => {
-			const perLoad = releaseBySlug.get(listing.slug);
-			return (
-				sum + (perLoad?.tracks.filter((track) => track.artistSlug === fullArtist.slug).length ?? 0)
-			);
-		}, 0),
+		placementTrackCount: placementSlices.reduce((sum, row) => sum + row.trackCount, 0),
 		slug: fullArtist.slug
 	};
 

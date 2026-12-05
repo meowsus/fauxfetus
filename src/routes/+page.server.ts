@@ -21,8 +21,7 @@ export const load: PageServerLoad = async () => {
 					return {
 						href: item.releaseHref,
 						kind: item.kind,
-						name: item.releaseName,
-						trackCount: item.trackCount
+						name: item.releaseName
 					};
 				}
 
@@ -34,9 +33,7 @@ export const load: PageServerLoad = async () => {
 						href: item.artistHref,
 						key: `${item.artistSlug}/${item.releaseSlug}`,
 						name: item.artistName,
-						riders: [
-							{ href: item.releaseHref, name: item.releaseName, trackCount: item.trackCount }
-						]
+						riders: [{ href: item.releaseHref, name: item.releaseName }]
 					};
 				}
 

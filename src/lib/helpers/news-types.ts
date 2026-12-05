@@ -26,7 +26,6 @@ export interface PostMusicAlbum {
 	href: string;
 	slug: string;
 	name: string;
-	trackCount: number;
 }
 
 /** One first-class release row (split/compilation, from a release
@@ -58,8 +57,7 @@ export type PostMusicEntry = PostArtistGroup | PostReleasesGroup;
  *  own-album row fronts the mentioning artist with the album as its
  *  rider; a first-class release row (kind set) stands anonymous at
  *  /compilations/… (modeled on `kind` `compilation`|`split`). Every href
- *  is resolved page-independently (rootPath — never kit resolve());
- *  trackCount is the real catalog.json figure. */
+ *  is resolved page-independently (rootPath — never kit resolve()); */
 export type NewsReleaseItem =
 	| { artistHref: string; artistName: string; artistSlug: string }
 	| {
@@ -69,14 +67,12 @@ export type NewsReleaseItem =
 			releaseHref: string;
 			releaseName: string;
 			releaseSlug: string;
-			trackCount: number;
 	  }
 	| {
 			kind: CompilationKind;
 			releaseHref: string;
 			releaseName: string;
 			releaseSlug: string;
-			trackCount: number;
 	  };
 
 /** One announcement's slice of the homepage "Recently added" nested list. */

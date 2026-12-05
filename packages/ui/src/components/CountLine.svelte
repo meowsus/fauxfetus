@@ -2,7 +2,11 @@
 	// The dim stat line beneath a masthead or inside the hero: bolded
 	// numbers with digit grouping (3,532 — never 3532), singular nouns
 	// pluralized, optional trailing prose, all joined with middots.
-	// Thousands separators so counts read with digit grouping.
+	// Thousands separators so counts read with digit grouping. The
+	// middot is a runtime string riding the segment's opening line: bare
+	// compile-time text inside/around control blocks gets trimmed
+	// asymmetrically by the svelte compiler, which hugged the dot to the
+	// previous word.
 	interface StatSegment {
 		count: number;
 		label: string;
@@ -29,11 +33,7 @@
 
 <p class={voice}>
 	{#each visible as item, i (i)}
-		{#if i > 0}
-			·
-		{/if}
-		{#if 'count' in item}
-			<b>{item.count.toLocaleString('en-US')}</b>
+		{i > 0 ? ' · ' : ''}{#if 'count' in item}<b>{item.count.toLocaleString('en-US')}</b>
 			{item.count === 1 ? item.label : `${item.label}s`}{item.after ? ` ${item.after}` : ''}
 		{:else}
 			{item.after}

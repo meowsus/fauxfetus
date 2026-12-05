@@ -87,8 +87,7 @@ function resolveReleasesGroup({
 					href: rootPath(compilationPath(compilation.slug)),
 					kind: compilation.kind,
 					name: compilation.name,
-					slug: compilation.slug,
-					trackCount: compilation.tracks.length
+					slug: compilation.slug
 				};
 			}
 			index.errors.push(
@@ -168,8 +167,7 @@ function resolveOwnAlbum({
 		return {
 			href: rootPath(albumPath(entry.artist, album.slug)),
 			name: album.name,
-			slug: album.slug,
-			trackCount: album.tracks.length
+			slug: album.slug
 		};
 	}
 
