@@ -33,6 +33,10 @@ const ASSETS = [...immutable, ...assets]
 		//   never fetches (catalog, track metadata, recommendations are read
 		//   by server-only code during build/prerender — and catalog.json is
 		//   too big to cache regardless);
+		// - the freshness manifest: a CLI-only sidecar (Freshness in
+		//   @fauxfetus/data-generator) that ship.sh prunes from the build, so
+		//   the URL is served nowhere it could be cached from;
+		//   precaching it would 404 on every install
 		// - the dl/ zip sidecar namespace: its requests are generated on
 		//   demand and its redirect targets must never be intercepted or
 		//   cached;
@@ -55,7 +59,8 @@ const ASSETS = [...immutable, ...assets]
 			pathname !== '/icons/icon.png' &&
 			pathname !== '/data/catalog.json' &&
 			pathname !== '/data/track-metadata.json' &&
-			pathname !== '/data/recommendations.json'
+			pathname !== '/data/recommendations.json' &&
+			pathname !== '/data/.audio-manifest.json'
 		);
 	});
 
