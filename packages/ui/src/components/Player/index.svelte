@@ -22,7 +22,8 @@
 
 	const playerStore = getPlayerContext();
 	const playerActionsStore = getPlayerActions();
-	const { isPlaying } = $derived($playerStore);
+	const { isPlaying, isRadio } = $derived($playerStore);
+	let queueTitle = $derived(isRadio ? 'Radio' : 'Queue');
 
 	let player: Gapless5 | null = $state(null);
 	let queueOpen = $state(false);
@@ -603,13 +604,13 @@
 				<div id="player-queue" class="queue" aria-label="Queue" role="region">
 					<p class="q-head cap">
 						<span>
-							Queue&nbsp;<span class="tnum">{(currentIndex ?? 0) + 1} / {playlist.length}</span>
-							{#if $playerStore.isRadio}
-								<span class="mode">· radio</span>
-							{:else}
-								<button aria-label="Start radio" onclick={beginRadio} type="button">· radio</button>
-							{/if}
+							{queueTitle}&nbsp;<span class="tnum">
+								{(currentIndex ?? 0) + 1} / {playlist.length}
+							</span>
 						</span>
+						{#if !isRadio}
+							<button aria-label="Start radio" onclick={beginRadio} type="button">radio</button>
+						{/if}
 					</p>
 					<div bind:this={scrollEl} class="queue-scroll">
 						<ol>
@@ -824,14 +825,6 @@
 		opacity: 0.6;
 	}
 
-	/* queue-head mode slot: names the queue's kind — an acid data-true tag
-	 * for a live radio sample, and the way in (a uniform violet button, via
-	 * the global button grammar) when the queue belongs to a release */
-	.q-head .mode {
-		margin-left: 0.45rem;
-		color: var(--acid);
-	}
-
 	.player {
 		display: flex;
 		flex-direction: column;
@@ -1029,6 +1022,14 @@
 		/* the park lands the next row's top edge at the port top, so this
 		 * margin is all the air between the head's border and its number */
 		margin-bottom: 0.5rem;
+	}
+
+	/* the queue head's radio link: the way in from an album's queue, in the
+	 * uniform violet button grammar, wearing the quiet chrome the log
+	 * button wore on this edge */
+	.q-head > button {
+		padding: 0.3rem 0.55rem;
+		border-radius: 0.45rem;
 	}
 
 	.queue ol {
