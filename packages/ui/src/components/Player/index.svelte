@@ -673,7 +673,10 @@
 			<div class="bar">
 				<p class="track">
 					<a href={toHref(currentTrack)}>{currentTrack.name}</a>
-					<span> — {currentTrack.artistName} · {currentTrack.albumName}</span>
+					<!-- the em dash exists only where the voices share one line:
+					     wide punctuation joining track and byline -->
+					<span aria-hidden="true" class="sep"> — </span>
+					<span class="meta">{currentTrack.artistName} · {currentTrack.albumName}</span>
 				</p>
 
 				<span class="time tnum">{timeText}</span>
@@ -799,7 +802,7 @@
 		bottom: calc(1rem + env(safe-area-inset-bottom));
 		inset-inline: 0;
 		margin-inline: auto;
-		width: min(calc(100% - 2.5rem), 33rem);
+		width: min(calc(100% - 1.5rem), 34rem);
 	}
 
 	/* The pill is the whole player: collapsed it is the familiar capsule;
@@ -907,6 +910,10 @@
 		);
 	}
 
+	/* below wide the track block reads as two stacked voices — the serif
+	 * title line and the dim byline under it — each truncating on its own;
+	 * at 64em the voices join the single wide-screen line and the em dash
+	 * rides back in between them */
 	.player .track {
 		flex: 1;
 		min-width: 0;
@@ -914,24 +921,41 @@
 		font-style: italic;
 		font-size: 1.15rem;
 		line-height: 1.2;
+	}
+
+	.player .track a {
+		display: block;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 
-	.player .track span {
+	.player .track .sep {
+		display: none;
+	}
+
+	.player .track .meta {
+		display: block;
 		font-family: 'Space Grotesk', system-ui, sans-serif;
 		font-style: normal;
 		font-weight: 300;
+		font-size: 0.85rem;
+		line-height: 1.25;
 		color: var(--dim);
 		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
+	/* the position / duration readout is a medium+ voice — on a phone
+	 * the chord on the plate's bottom edge already tracks playback time,
+	 * and the row's horizontal room belongs to the track's names */
 	.player .time {
 		color: var(--dim);
 		font-weight: 300;
 		flex: none;
 		font-variant-numeric: tabular-nums lining-nums;
+		display: none;
 	}
 
 	.player .glyphs {
@@ -1135,18 +1159,39 @@
 
 	@media (min-width: 48em) {
 		.dock {
-			width: min(calc(100% - 4rem), 36rem);
+			/* the 44rem medium shell column: the dock reaches as far as content */
+			width: min(calc(100% - 3rem), 44rem);
+		}
+
+		/* the time readout takes its seat back at medium+ */
+		.player .time {
+			display: block;
 		}
 	}
 
 	@media (min-width: 64em) {
 		.dock {
-			width: min(calc(100% - 6rem), 46rem);
+			width: min(calc(100% - 5rem), 60rem);
 			bottom: calc(1.4rem + env(safe-area-inset-bottom));
 		}
 
+		/* the wide bar: title + dash + byline share one ellipsizing line */
 		.player .track {
 			font-size: 1.3rem;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.player .track a,
+		.player .track .sep,
+		.player .track .meta {
+			display: inline;
+		}
+
+		.player .track .meta {
+			font-size: 1em;
+			line-height: inherit;
 		}
 	}
 </style>
