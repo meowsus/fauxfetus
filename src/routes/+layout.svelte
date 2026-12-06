@@ -13,7 +13,7 @@
 		defaultPlayerActions,
 		type PlayerState
 	} from '@fauxfetus/ui';
-	import { searchEntryPath, trackPath } from '#lib/helpers/paths.js';
+	import { searchEntryPath, trackReleasePath } from '#lib/helpers/paths.js';
 	import type { SearchIndexEntry, Track } from '@fauxfetus/data-generator';
 	import { writable } from 'svelte/store';
 
@@ -92,6 +92,6 @@
 
 <!-- Global player engine + pill: renders nothing until a track plays;
 	owns the Gapless5 instance and replaces the layout's no-op actions -->
-<Player toHref={(track: Track) => resolve(trackPath(track))} />
+<Player toHref={(track: Track) => resolve(trackReleasePath(track))} />
 
 <UpdateNotification pending={updated.current} />
