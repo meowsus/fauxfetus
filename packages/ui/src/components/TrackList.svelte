@@ -17,14 +17,26 @@
 	const playerStore = getPlayerContext();
 	const actionsStore = getPlayerActions();
 
-	// Which row the persistent pill is currently playing, if any. audioUrl
-	// is unique per track across the catalog, so it identifies rows even
+	// Which row the persistent pill is currently on, if any. audioUrl is
+	// unique per track across the catalog, so it identifies rows even
 	// after the player has moved on to a different playlist (e.g. radio).
 	const currentAudioUrl = $derived(
 		$playerStore.currentTrackIndex == null
 			? undefined
 			: $playerStore.playlist[$playerStore.currentTrackIndex]?.audioUrl
 	);
+
+	// Row invocation: a live row is pause/resume (its stamp reads pause
+	// bars); an off row loads the release queue at this row's position
+	// (isRadio:false — an explicit pick ends radio auto-continue).
+	function playTrack(track: Track, index: number) {
+		if (track.audioUrl === currentAudioUrl) {
+			if ($playerStore.isPlaying) $actionsStore.pause();
+			else $actionsStore.play();
+		} else {
+			$actionsStore.loadPlaylist(tracks, index, { isRadio: false });
+		}
+	}
 </script>
 
 <ol class="tracks">
@@ -38,8 +50,9 @@
 			name={track.name}
 			number={track.number}
 			onplay={() => {
-				$actionsStore.loadPlaylist(tracks, index, { isRadio: false });
+				playTrack(track, index);
 			}}
+			playing={track.audioUrl === currentAudioUrl && $playerStore.isPlaying}
 		/>
 	{/each}
 </ol>

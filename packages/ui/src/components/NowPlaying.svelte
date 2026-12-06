@@ -4,10 +4,10 @@
 	import TrackRow from './TrackRow.svelte';
 
 	// The track page's single row beneath the masthead: the page's
-	// subject is what the persistent pill plays. One TrackRow, no detail
-	// link — on this page the row is its own lead; the stamp loads the
-	// release queue at this track's position (isRadio:false, like every
-	// row on the site).
+	// subject is what the persistent pill plays. One TrackRow, no landing
+	// arrow — on this page the row is its own lead. A live row is
+	// pause/resume; otherwise the load taps the release queue at this
+	// track's position (isRadio:false, like every row on the site).
 	interface Props {
 		playlist: Track[];
 		startIndex: number;
@@ -28,7 +28,12 @@
 	);
 
 	function play() {
-		$actionsStore.loadPlaylist(playlist, startIndex, { isRadio: false });
+		if (isCurrent) {
+			if ($playerStore.isPlaying) $actionsStore.pause();
+			else $actionsStore.play();
+		} else {
+			$actionsStore.loadPlaylist(playlist, startIndex, { isRadio: false });
+		}
 	}
 </script>
 
@@ -40,6 +45,7 @@
 		name={track.name}
 		number={track.number}
 		onplay={play}
+		playing={isCurrent && $playerStore.isPlaying}
 	/>
 </ol>
 

@@ -30,8 +30,9 @@
 	const tracks = [staticBloom, phosphor];
 
 	// NowPlaying reads the player context; the workbench seeds the pill as
-	// playing the page's row (index 0), so the row's play stamp reads
-	// 'playing'. The no-op actions keep the click inert.
+	// parked on the page's row (index 0, paused → the live row's stamp
+	// reads the paused-live triangle and the lead carries aria-current).
+	// The no-op actions keep the click inert.
 	const actionsStore = writable(defaultPlayerActions);
 	const playerStore = writable<PlayerState>({
 		allTracks: [],
