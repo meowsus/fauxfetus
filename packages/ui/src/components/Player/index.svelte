@@ -1016,7 +1016,7 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		padding: 0.75rem 1.1rem 0.45rem;
+		padding: 0.75rem 1rem 0.45rem 1.1rem;
 		color: var(--dim);
 		border-bottom: 1px solid var(--hair);
 		/* the park lands the next row's top edge at the port top, so this
@@ -1025,11 +1025,12 @@
 	}
 
 	/* the queue head's radio link: the way in from an album's queue, in the
-	 * uniform violet button grammar, wearing the quiet chrome the log
-	 * button wore on this edge */
+	 * uniform violet button grammar. One inset, not two: the head's right
+	 * edge already reads the rows' 1rem inset, so the link's own padding
+	 * stops at its text's left — the label ends flush with the rows'
+	 * badge edge (the row's own 1rem inset) below it */
 	.q-head > button {
-		padding: 0.3rem 0.55rem;
-		border-radius: 0.45rem;
+		padding: 0.3rem 0 0.3rem 0.55rem;
 	}
 
 	.queue ol {

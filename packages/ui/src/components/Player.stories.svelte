@@ -76,3 +76,18 @@
 		toHref={(track: Track) => `artists/${track.artistSlug}/${track.albumSlug}/${track.slug}`}
 	/>
 </Story>
+
+<Story
+	name="Queue open — album mode"
+	asChild
+	play={async ({ canvasElement }) => {
+		await new Promise((r) => setTimeout(r, 250));
+		// the chevron exists only under the loaded-playlist fixture; the click
+		// is synthetic, so pointerdown dismissers stay out of the way
+		canvasElement.querySelector<HTMLElement>('button.chev')?.click();
+	}}
+>
+	<Player
+		toHref={(track: Track) => `artists/${track.artistSlug}/${track.albumSlug}/${track.slug}`}
+	/>
+</Story>
