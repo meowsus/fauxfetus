@@ -10,7 +10,14 @@
 		updateMediaSessionPlaybackState
 	} from '../../helpers/media-session';
 	import { logPlayerEvent, type PlayerDiagData } from '../../helpers/player-diagnostics';
-	import { sampleRadioPlaylist, RADIO_PLAYLIST_SIZE, startRadio } from '../../helpers/radio';
+	import {
+		getAudioUrl,
+		queueDrawerRows,
+		RADIO_PLAYLIST_SIZE,
+		sampleRadioPlaylist,
+		startRadio,
+		topUpRadioIfNearEnd
+	} from '../../helpers/radio';
 
 	// Presentational player: the bar's track link resolves app-side and the
 	// closure rides in (the queue rows are context-driven play triggers).
@@ -23,7 +30,6 @@
 	const playerStore = getPlayerContext();
 	const playerActionsStore = getPlayerActions();
 	const { isPlaying, isRadio } = $derived($playerStore);
-	let queueTitle = $derived(isRadio ? 'Radio' : 'Queue');
 
 	let player: Gapless5 | null = $state(null);
 	let queueOpen = $state(false);
@@ -50,6 +56,13 @@
 	const playlist = $derived($playerStore.playlist);
 	const currentIndex = $derived($playerStore.currentTrackIndex);
 
+	/** The drawer's rows: album queues list every entry with the playing
+	 * row marked in place; radio reslices to now + next via radioQueueRows
+	 * — a sample list is machinery the listener never chose. */
+	/** The drawer's rows: album queues list every entry with the playing
+	 * row marked in place; radio reslices to now + next. */
+	const queueRows = $derived(queueDrawerRows(playlist, currentIndex, isRadio));
+
 	/** The queue's scroller: anchor for the scroll-current-into-view effect. */
 	let scrollEl: HTMLDivElement | null = $state(null);
 	/** The plate itself (queue + bar): the click-out boundary for the
@@ -75,11 +88,6 @@
 		duration > 0 ? `${formatTime(position)} / ${formatTime(duration)}` : formatTime(position)
 	);
 
-	/** Build the audio URL for a track — the path Gapless5 uses. */
-	function getAudioUrl(track: Track): string {
-		return `/audio/${track.audioUrl}`;
-	}
-
 	// ── PlayerActions implementation ────────────────────────────────────
 
 	/**
@@ -98,11 +106,16 @@
 		});
 		if (!player) return;
 
+		// One resolution feeds both the diagnostic and the store update:
+		// album loads pass isRadio:false explicitly, radio loads true.
+		const isRadioSession = options.isRadio ?? $playerStore.isRadio;
+
 		// Stop current playback before swapping tracks
 		player.stop();
 		player.removeAllTracks();
 
-		// Rebuild track map
+		// Rebuild track map — its keys double as the radio session's used-URL
+		// set, so a top-up never samples what the session already queued
 		trackMap.clear();
 		for (const track of tracks) {
 			const url = getAudioUrl(track);
@@ -115,7 +128,7 @@
 			...state,
 			currentTrackIndex: startIndex,
 			isPlaying: false,
-			isRadio: options.isRadio ?? state.isRadio,
+			isRadio: isRadioSession,
 			playlist: tracks
 		}));
 
@@ -125,6 +138,12 @@
 
 		// Jump to the requested track and start playback
 		player.gotoTrack(startIndex, true);
+	}
+
+	/** Evergreen radio top-up; the mechanic lives in helpers/radio, the
+	 * engine guard here. */
+	function maybeTopUpRadio(): void {
+		if (player) topUpRadioIfNearEnd(playerStore, player, trackMap);
 	}
 
 	/** Where a transport command came from — widget taps vs car Media Session. */
@@ -194,6 +213,7 @@
 			isPlaying: true
 		}));
 		updateMediaSessionPlaybackState(true);
+		maybeTopUpRadio();
 	}
 
 	function handlePause(trackPath: string): void {
@@ -223,6 +243,7 @@
 		if (nextIndex >= 0 && nextIndex < $playerStore.playlist.length) {
 			playerStore.update((state) => ({ ...state, currentTrackIndex: nextIndex }));
 		}
+		maybeTopUpRadio();
 	}
 
 	function handlePrev(fromPath: string, toPath: string): void {
@@ -234,6 +255,7 @@
 		if (toIndex >= 0) {
 			playerStore.update((state) => ({ ...state, currentTrackIndex: toIndex }));
 		}
+		maybeTopUpRadio();
 	}
 
 	// ── High-frequency time updates (rAF-batched) ───────────────────────
@@ -601,12 +623,16 @@
 			aria-label="Now playing"
 		>
 			<div class="queue-slot">
-				<div id="player-queue" class="queue" aria-label="Queue" role="region">
+				<div id="player-queue" class="queue" aria-label={isRadio ? 'Radio' : 'Queue'} role="region">
 					<p class="q-head cap">
 						<span>
-							{queueTitle}&nbsp;<span class="tnum">
-								{(currentIndex ?? 0) + 1} / {playlist.length}
-							</span>
+							{#if isRadio}
+								Radio
+							{:else}
+								Queue&nbsp;<span class="tnum">
+									{(currentIndex ?? 0) + 1} / {playlist.length}
+								</span>
+							{/if}
 						</span>
 						{#if !isRadio}
 							<button aria-label="Start radio" onclick={beginRadio} type="button">radio</button>
@@ -614,23 +640,23 @@
 					</p>
 					<div bind:this={scrollEl} class="queue-scroll">
 						<ol>
-							{#each playlist as qTrack, i (getAudioUrl(qTrack))}
-								{const current = i === currentIndex}
-								{const upcoming = i === (currentIndex ?? -1) + 1}
-								<li class:past={!current && i < (currentIndex ?? -1)}>
+							{#each queueRows as row (getAudioUrl(row.track))}
+								<li class:past={!row.current && row.i < (currentIndex ?? -1)} class:radio={isRadio}>
 									<button
-										aria-current={current ? 'true' : undefined}
+										aria-current={row.current ? 'true' : undefined}
 										onclick={() => {
-											$playerActionsStore.jumpTo(i);
+											$playerActionsStore.jumpTo(row.i);
 										}}
 										type="button"
 									>
-										<span class="no tnum">{i + 1}</span>
-										<span class="qt">{qTrack.name}</span>
-										<span class="qx">{qTrack.artistName} · {qTrack.albumName}</span>
-										{#if current}
+										{#if !isRadio}
+											<span class="no tnum">{row.i + 1}</span>
+										{/if}
+										<span class="qt">{row.track.name}</span>
+										<span class="qx">{row.track.artistName} · {row.track.albumName}</span>
+										{#if row.current}
 											<span class="cap now">playing</span>
-										{:else if upcoming}
+										{:else if row.upcoming}
 											<span class="cap next">next up</span>
 										{/if}
 									</button>
@@ -1060,6 +1086,23 @@
 		color: var(--dim);
 		font-weight: 300;
 		font-size: 0.85rem;
+	}
+
+	/* radio rows drop the set number — an evergreen sample has no honest
+	 * ordinal — so the title reads from the row's own left inset, and the
+	 * right-edge badges land on the two-column grid's second track */
+	.queue li.radio button {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.queue li.radio .qt,
+	.queue li.radio .qx {
+		grid-column: 1;
+	}
+
+	.queue li.radio .now,
+	.queue li.radio .next {
+		grid-column: 2;
 	}
 
 	.queue li .qt {

@@ -1,9 +1,23 @@
 import type { Track } from '@fauxfetus/data-generator';
+import type { Gapless5 } from '@regosen/gapless-5';
+import type { SvelteMap } from 'svelte/reactivity';
 import type { Writable } from 'svelte/store';
 import { get } from 'svelte/store';
 import type { PlayerActions, PlayerState } from '../context/player';
+import { logPlayerEvent } from './player-diagnostics';
 
 export const RADIO_PLAYLIST_SIZE = 49;
+
+/** Evergreen radio top-up threshold: when fewer than this many tracks lie
+ * ahead of the playing one, the Player appends a fresh sample so an active
+ * radio session never reaches a playlist boundary (and the queue drawer's
+ * 'next up' row always has a successor). */
+export const RADIO_TOPUP_KEEP_AHEAD = 3;
+
+/** Build the audio URL for a track — the path Gapless5 uses. */
+export function getAudioUrl(track: Track): string {
+	return `/audio/${track.audioUrl}`;
+}
 
 export function shuffle<T>(arr: T[]): T[] {
 	for (let i = arr.length - 1; i > 0; i--) {
@@ -97,6 +111,75 @@ export function sampleRadioPlaylist<T extends { artistSlug: string; audioUrl: st
 	}
 
 	return playlist;
+}
+
+/** Fresh sample for the evergreen radio top-up: dedupe against the audio
+ * URLs this session has already queued or played (the track map's keys),
+ * falling back to the whole catalog should that exclusion ever drain the
+ * pool. Returns [] when nothing new remains to sample. */
+function sampleRadioTopUp<T extends { artistSlug: string; audioUrl: string }>(
+	allTracks: T[],
+	usedUrls: Iterable<string>
+): T[] {
+	const used = new Set(usedUrls);
+	const pool = allTracks.filter((track) => !used.has(track.audioUrl));
+	return sampleRadioPlaylist(pool.length > 0 ? pool : allTracks, RADIO_PLAYLIST_SIZE);
+}
+
+/** Evergreen radio: as the listener draws near the end of the rolling
+ * playlist, append a fresh sample so playback never reaches a playlist
+ * boundary — handleFinishedAll stays a pathological backstop. Appends
+ * only, so a playing index never shifts under a skip; the store, the
+ * track map, and gapless's track list grow in lockstep, and the map's
+ * keys double as this session's already-queued URLs so the fresh sample
+ * never repeats the session. The store and player are passed explicitly
+ * (same rule as startRadio): context APIs are init-only, this runs from
+ * event handlers. The caller guards a loaded engine. */
+export function topUpRadioIfNearEnd(
+	playerStore: Writable<PlayerState>,
+	player: Gapless5,
+	trackMap: SvelteMap<string, Track>
+): void {
+	const { allTracks, currentTrackIndex, isRadio, playlist } = get(playerStore);
+	if (!isRadio || currentTrackIndex == null || allTracks.length === 0) return;
+	if (playlist.length - 1 - currentTrackIndex >= RADIO_TOPUP_KEEP_AHEAD) return;
+
+	const fresh = sampleRadioTopUp(allTracks, trackMap.keys());
+	for (const track of fresh) {
+		const url = getAudioUrl(track);
+		trackMap.set(url, track);
+		player.addTrack(url);
+	}
+	logPlayerEvent('radio-topup', { appended: fresh.length, total: playlist.length + fresh.length });
+	playerStore.update((state) => ({ ...state, playlist: [...state.playlist, ...fresh] }));
+}
+
+/** The queue drawer's row list: album queues show every entry with the
+ * playing row marked in place; radio reslices to just the playing track
+ * and the one after it — a 49-row sample list is machinery the listener
+ * never chose, and the evergreen buffer has no honest count for a head.
+ * The badge state rides ON the row objects on purpose: compiled each-item
+ * closures snapshot bare `{const}` comparisons at key-block creation, so
+ * a reused row's DOM never recomputes them; a fresh row object per derived
+ * run re-points the keyed row and its DOM updates. (Same mechanics keep
+ * the album queue's playing badge true on advance, not just the radio
+ * reslice.) */
+export function queueDrawerRows(
+	playlist: Track[],
+	currentIndex: number | null,
+	isRadio: boolean
+): { current: boolean; i: number; track: Track; upcoming: boolean }[] {
+	const mark = (track: Track, i: number) => ({
+		current: i === currentIndex,
+		i,
+		track,
+		upcoming: i === (currentIndex ?? -1) + 1
+	});
+	if (!isRadio) return playlist.map(mark);
+	if (currentIndex == null) return [];
+	const now = playlist[currentIndex];
+	const up = playlist[currentIndex + 1];
+	return [...(now ? [mark(now, currentIndex)] : []), ...(up ? [mark(up, currentIndex + 1)] : [])];
 }
 
 /**
