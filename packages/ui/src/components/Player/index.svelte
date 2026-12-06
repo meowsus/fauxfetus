@@ -9,11 +9,7 @@
 		updateMediaSessionMetadata,
 		updateMediaSessionPlaybackState
 	} from '../../helpers/media-session';
-	import {
-		getPlayerDiagnosticDump,
-		logPlayerEvent,
-		type PlayerDiagData
-	} from '../../helpers/player-diagnostics';
+	import { logPlayerEvent, type PlayerDiagData } from '../../helpers/player-diagnostics';
 	import { sampleRadioPlaylist, RADIO_PLAYLIST_SIZE, startRadio } from '../../helpers/radio';
 
 	// Presentational player: the bar's track link resolves app-side and the
@@ -451,7 +447,6 @@
 			if (rafId !== null) cancelAnimationFrame(rafId);
 			stopDiagnosticsWatchdog();
 			cancelRecovery();
-			if (diagFeedbackTimer !== null) clearTimeout(diagFeedbackTimer);
 			player?.stop();
 			player?.removeAllTracks();
 		};
@@ -563,24 +558,6 @@
 		queueOpen = false;
 	}
 
-	/** Queue-head "log" button: copies the diagnostics ring buffer. The
-	 * buffer lives in localStorage, so it survives the app restart that is
-	 * currently the only fix for a dead player — the postmortem of a car
-	 * ride is still exportable after arriving home. */
-	let diagFeedback: string | null = $state(null);
-	let diagFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
-
-	async function copyDiagnostics(): Promise<void> {
-		try {
-			await navigator.clipboard.writeText(getPlayerDiagnosticDump());
-			diagFeedback = 'copied';
-		} catch {
-			diagFeedback = 'failed';
-		}
-		if (diagFeedbackTimer !== null) clearTimeout(diagFeedbackTimer);
-		diagFeedbackTimer = setTimeout(() => (diagFeedback = null), 1600);
-	}
-
 	function beginRadio(): void {
 		void startRadio(playerStore, $playerActionsStore);
 	}
@@ -633,14 +610,6 @@
 								<button aria-label="Start radio" onclick={beginRadio} type="button">· radio</button>
 							{/if}
 						</span>
-						<button
-							class="diag"
-							aria-label="Copy player diagnostics"
-							onclick={copyDiagnostics}
-							type="button"
-						>
-							{diagFeedback ?? 'log'}
-						</button>
 					</p>
 					<div bind:this={scrollEl} class="queue-scroll">
 						<ol>
@@ -1060,13 +1029,6 @@
 		/* the park lands the next row's top edge at the port top, so this
 		 * margin is all the air between the head's border and its number */
 		margin-bottom: 0.5rem;
-	}
-
-	/* diagnostics export: chrome, not a row — a quiet button that rides
-	   the uniform clickable grammar (violet rest, brighter hover) */
-	.q-head .diag {
-		padding: 0.3rem 0.55rem;
-		border-radius: 0.45rem;
 	}
 
 	.queue ol {

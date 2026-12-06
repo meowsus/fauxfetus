@@ -7,7 +7,9 @@
  * rejected `play()` promise can strand a source in its Starting state. This
  * site is static-only (no backend to receive logs), so the ring buffer lives
  * in localStorage, which survives the very app restart the user needs to
- * recover; the queue head's copy button dumps it after the fact.
+ * recover. The queue-head copy button retired once the underlying skip
+ * failures were tamed — the buffer keeps recording; read it back from
+ * the devtools console via the package export.
  *
  * Events are transport-shaped — commands, callbacks, stalls — never
  * per-tick: the watchdog only writes when playback freezes while the engine
