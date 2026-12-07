@@ -1,0 +1,31 @@
+diff --git a/gapless5.js b/gapless5.js
+index 2596b2d3690075074ed9bfef40cc707dc799210e..39cef5ca4f55002752fdcefa819437c893baaa93 100644
+--- a/gapless5.js
++++ b/gapless5.js
+@@ -125,6 +125,16 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+     if (request) {
+       request.abort();
+     }
++    // Detach the HTML5 audio listeners before dropping the element: pending
++    // loadedmetadata/canplaythrough/error events on the orphaned <audio>
++    // would otherwise fire into this closure with `audio` (possibly
++    // reassigned) stale or null, throwing on `audio.duration`. Same cleanup
++    // intent as the WebAudio path's request.abort() above.
++    if (audio) {
++      audio.removeEventListener('loadedmetadata', onLoadedHTML5Metadata, false);
++      audio.removeEventListener('canplaythrough', onLoadedHTML5Audio, false);
++      audio.removeEventListener('error', onError, false);
++    }
+     audio = null;
+     source = null;
+     buffer = null;
+@@ -196,6 +206,9 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+   };
+ 
+   const onLoadedHTML5Metadata = () => {
++    if (audio === null) {
++      return;
++    }
+     endpos = audio.duration * 1000;
+   };
+ 

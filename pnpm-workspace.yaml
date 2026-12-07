@@ -13,3 +13,6 @@ onlyBuiltDependencies:
 
 allowBuilds:
   esbuild: false
+
+patchedDependencies:
+  '@regosen/gapless-5@1.6.2': patches/@regosen__gapless-5@1.6.2.patch
