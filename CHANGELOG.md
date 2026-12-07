@@ -1,3 +1,17 @@
+# v3.2.0 - December 6, 2026
+
+- Rebuild the catalog: comps & splits are first-class releases with their own pages
+- Comp & split zips download straight through /dl
+- Plug comps into search, player, nav, news & the homepage
+- Splits credit the performers; artist pages list "appears on" placements
+- Extract UI into @fauxfetus/ui + Storybook
+- Add evergreen rolling radio; drawer shows what's playing & up next
+- Player bar title links to its release, queue head gets the radio link
+- Roll the homepage ledger up per band, columns balance out wide
+- Restyle news pages & tighten small-screen homepage hero
+- Lighter service worker: stop precaching the audio manifest
+- Fix the player crash when skipping between tracks
+
 # v3.1.7 - November 29, 2026
 
 - Totally overhaul linter for maximum reviewability
