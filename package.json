@@ -64,5 +64,5 @@
 	"dependencies": {
 		"@regosen/gapless-5": "^1.6.2"
 	},
-	"packageManager": "pnpm@12.23.0"
+	"packageManager": "pnpm@12.28.0"
 }
