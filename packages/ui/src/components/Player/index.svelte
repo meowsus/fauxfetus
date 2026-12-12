@@ -5,11 +5,18 @@
 	import type { Gapless5 } from '@regosen/gapless-5';
 	import type { Track } from '@fauxfetus/data-generator';
 	import { getPlayerContext, getPlayerActions, type PlayerActions } from '../../context/player';
+	import PlayerDiagButton from '../PlayerDiagButton.svelte';
 	import {
 		updateMediaSessionMetadata,
 		updateMediaSessionPlaybackState
 	} from '../../helpers/media-session';
-	import { logPlayerEvent, type PlayerDiagData } from '../../helpers/player-diagnostics';
+	import {
+		buildSha,
+		logPlayerEvent,
+		pagePath,
+		type PlayerDiagData
+	} from '../../helpers/player-diagnostics';
+	import { createPlayerMonitors } from '../../helpers/player-watchdog';
 	import {
 		getAudioUrl,
 		queueDrawerRows,
@@ -45,6 +52,16 @@
 	 * Keeps our playlist data in sync with Gapless5's internal track list.
 	 */
 	const trackMap = new SvelteMap<string, Track>();
+
+	/** Dead-state monitors (watchdog + recovery), constructed once with the
+	 * engine read and the app's playing belief; see helpers/player-watchdog. */
+	const monitors = createPlayerMonitors(
+		() => player,
+		() => isPlaying
+	);
+
+	/** Engine loader timing: onloadstart stamps it, onload reports the ms. */
+	let loadStartMs = -1;
 
 	const currentTrack = $derived.by(() => {
 		const { currentTrackIndex, playlist } = $playerStore;
@@ -101,6 +118,7 @@
 	): void {
 		logPlayerEvent('load-playlist', {
 			count: tracks.length,
+			page: pagePath(),
 			radio: options.isRadio ?? false,
 			start: startIndex
 		});
@@ -202,7 +220,7 @@
 	// ── Gapless5 callbacks → store sync ────────────────────────────────
 
 	function handlePlay(trackPath: string): void {
-		cancelRecovery();
+		monitors.cancelRecovery();
 		logPlayerEvent('play', { track: trackPath });
 		const track = trackMap.get(trackPath);
 		const index = track ? $playerStore.playlist.indexOf(track) : (player?.getIndex() ?? -1);
@@ -217,14 +235,14 @@
 	}
 
 	function handlePause(trackPath: string): void {
-		cancelRecovery();
+		monitors.cancelRecovery();
 		logPlayerEvent('pause', { track: trackPath });
 		playerStore.update((state) => ({ ...state, isPlaying: false }));
 		updateMediaSessionPlaybackState(false);
 	}
 
 	function handleStop(trackPath: string): void {
-		cancelRecovery();
+		monitors.cancelRecovery();
 		logPlayerEvent('stop', { track: trackPath });
 		playerStore.update((state) => ({ ...state, isPlaying: false }));
 		updateMediaSessionPlaybackState(false);
@@ -232,7 +250,7 @@
 
 	function handleNext(fromPath: string, toPath: string): void {
 		logPlayerEvent('switch', { direction: 'next', from: fromPath, to: toPath });
-		scheduleRecovery('switch');
+		monitors.scheduleRecovery('switch');
 		const fromTrack = trackMap.get(fromPath);
 		const fromIndex = fromTrack
 			? $playerStore.playlist.indexOf(fromTrack)
@@ -248,7 +266,7 @@
 
 	function handlePrev(fromPath: string, toPath: string): void {
 		logPlayerEvent('switch', { direction: 'prev', from: fromPath, to: toPath });
-		scheduleRecovery('switch');
+		monitors.scheduleRecovery('switch');
 		const toTrack = trackMap.get(toPath);
 		const toIndex = toTrack ? $playerStore.playlist.indexOf(toTrack) : (player?.getIndex() ?? -1);
 
@@ -299,98 +317,6 @@
 		}
 	}
 
-	// ── Diagnostics watchdog ──────────────────────────────────────────
-	// gapless-5 latches dead on skip failures but keeps reporting play
-	// state — an audio-element error ends in a terminal Error state it
-	// never reloads, and a rejected play() promise strands a source in
-	// Starting. Both LOOK like playing while position freezes; detect
-	// that signature directly, since onerror alone cannot see the
-	// swallowed-rejection path.
-
-	const WATCHDOG_TICK_MS = 2000;
-	const STALL_AFTER_MS = 8000;
-	const STALL_MOVE_THRESHOLD_MS = 250;
-	let watchdogId: ReturnType<typeof setInterval> | null = null;
-	let lastWatchedPos = 0;
-	let firstStallAt: number | null = null;
-	let stallLogged = false;
-
-	function startDiagnosticsWatchdog(): void {
-		if (watchdogId !== null) return;
-		watchdogId = setInterval(() => {
-			if (!player) return;
-			const pos = player.getPosition();
-			const moved = pos > lastWatchedPos + STALL_MOVE_THRESHOLD_MS;
-			lastWatchedPos = pos;
-
-			// progress or an honest paused state resets the stall window
-			if (moved || !player.isPlaying()) {
-				if (stallLogged) logPlayerEvent('stall-clear');
-				firstStallAt = null;
-				stallLogged = false;
-				return;
-			}
-			if (firstStallAt === null) {
-				firstStallAt = Date.now();
-				return;
-			}
-			if (!stallLogged && Date.now() - firstStallAt >= STALL_AFTER_MS) {
-				stallLogged = true;
-				logPlayerEvent('stall', {
-					dur: Math.round(player.currentLength()),
-					index: player.getIndex(),
-					pos: Math.round(pos),
-					track: player.getTrack()
-				});
-			}
-		}, WATCHDOG_TICK_MS);
-	}
-
-	function stopDiagnosticsWatchdog(): void {
-		if (watchdogId === null) return;
-		clearInterval(watchdogId);
-		watchdogId = null;
-	}
-
-	// ── Dead-source recovery ──────────────────────────────────────────
-	// Evidence from the 2026-11-27 car log: a preload can fail with
-	// MEDIA_ELEMENT_ERROR (Chrome rejects the decode mid-file), the
-	// source latches into the engine's terminal Error state, and the
-	// next advance onto it parks the session SILENTLY — no play callback,
-	// no new error. Any later skip inherits the dead wasPlaying, so the
-	// ride stays mute until an app restart. The park signature is
-	// decidable: a switch/error landed, then neither a play nor a
-	// load-start follows within 2.5s while the app still believes it is
-	// playing. Any sign of life cancels the check; on fire, hop forward
-	// with forcePlay to the next healthy track.
-
-	const RECOVER_AFTER_MS = 2500;
-	let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
-
-	function cancelRecovery(): void {
-		if (recoveryTimer !== null) {
-			clearTimeout(recoveryTimer);
-			recoveryTimer = null;
-		}
-	}
-
-	function scheduleRecovery(cause: 'error' | 'switch'): void {
-		cancelRecovery();
-		recoveryTimer = setTimeout(() => {
-			recoveryTimer = null;
-			if (!player) return;
-			// engine playing/starting (incl. queued play) or an honest
-			// user pause — not the park signature
-			if (player.isPlaying() || !isPlaying) return;
-			logPlayerEvent('recover', {
-				cause,
-				from: player.getTrack(),
-				index: player.getIndex()
-			});
-			player.next(null, true, null);
-		}, RECOVER_AFTER_MS);
-	}
-
 	// ── Media Session setup ────────────────────────────────────────────
 
 	function setupMediaSession(): void {
@@ -439,26 +365,46 @@
 			// Diagnostics hooks: the library's Error/Starting latches are invisible
 			// through onplay/onpause alone — record every load/unload/error edge.
 			player.onerror = (trackPath, error) => {
-				logPlayerEvent('error', { message: String(error), track: trackPath });
-				scheduleRecovery('error');
+				const data: PlayerDiagData = {
+					// the engine handle is alive at every hook it raises, but the
+					// closure re-reads the $state let — the codebase's guarded reads
+					dur: Math.round(player?.currentLength() ?? 0),
+					index: player?.getIndex() ?? -1,
+					pos: Math.round(player?.getPosition() ?? 0),
+					track: trackPath
+				};
+				// raw engine message: Error rejects carry their message, string
+				// payloads pass through verbatim
+				data['message'] = error instanceof Error ? error.message : String(error);
+				logPlayerEvent('error', data);
+				monitors.scheduleRecovery('error');
 			};
 			player.onunload = (trackPath) => {
 				logPlayerEvent('unload', { track: trackPath });
 			};
 			player.onloadstart = (trackPath) => {
-				cancelRecovery();
+				monitors.cancelRecovery();
+				loadStartMs = performance.now();
 				logPlayerEvent('load-start', { track: trackPath });
 			};
-			player.onload = (trackPath) => {
-				cancelRecovery();
-				logPlayerEvent('load', { track: trackPath });
+			player.onload = (trackPath, fullyLoaded) => {
+				monitors.cancelRecovery();
+				const data: PlayerDiagData = {
+					dur: Math.round(player?.currentLength() ?? 0),
+					full: fullyLoaded,
+					track: trackPath
+				};
+				if (loadStartMs >= 0) {
+					data['ms'] = Math.round(performance.now() - loadStartMs);
+				}
+				logPlayerEvent('load', data);
 			};
 			player.onfinishedtrack = (trackPath) => {
 				logPlayerEvent('track-end', { track: trackPath });
 			};
-			logPlayerEvent('boot', { path: location.pathname });
+			logPlayerEvent('boot', { path: pagePath(), sha: buildSha() });
 
-			startDiagnosticsWatchdog();
+			monitors.startWatchdog();
 
 			// Replace the no-op defaults with real Gapless5-bound actions
 			playerActionsStore.set(actions);
@@ -468,8 +414,7 @@
 
 		return () => {
 			if (rafId !== null) cancelAnimationFrame(rafId);
-			stopDiagnosticsWatchdog();
-			cancelRecovery();
+			monitors.stop();
 			player?.stop();
 			player?.removeAllTracks();
 		};
@@ -634,9 +579,15 @@
 								</span>
 							{/if}
 						</span>
-						{#if !isRadio}
-							<button aria-label="Start radio" onclick={beginRadio} type="button">radio</button>
-						{/if}
+						<span class="tail">
+							{#if !isRadio}
+								<button aria-label="Start radio" class="radio" onclick={beginRadio} type="button">
+									radio
+								</button>
+								<span aria-hidden="true">·</span>
+							{/if}
+							<PlayerDiagButton />
+						</span>
 					</p>
 					<div bind:this={scrollEl} class="queue-scroll">
 						<ol>
@@ -1050,13 +1001,26 @@
 		margin-bottom: 0.5rem;
 	}
 
-	/* the queue head's radio link: the way in from an album's queue, in the
-	 * uniform violet button grammar. One inset, not two: the head's right
-	 * edge already reads the rows' 1rem inset, so the link's own padding
-	 * stops at its text's left — the label ends flush with the rows'
-	 * badge edge (the row's own 1rem inset) below it */
-	.q-head > button {
-		padding: 0.3rem 0 0.3rem 0.55rem;
+	/* the queue head's tail: radio (an album queue's way in) lives next
+	 * to the log button in one cluster — flex so the drawer's
+	 * space-between only ever sees head + tail, and one gap sizes every
+	 * seam (radio's 0.55rem inset + 0.45rem = 1rem to the dot on both
+	 * sides; the log's text ends flush with the rows' badge edge below
+	 * it, the tail's inset) */
+	.q-head .tail {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.45rem;
+	}
+
+	/* the radio link, in the uniform violet button grammar: symmetric
+	 * now that it sits mid-tail, not flush at the head's edge. A class
+	 * selector, not a bare element one: Svelte 5 applies the parent's
+	 * scoping class to a child component's root, so a structural
+	 * selector would reach the log button's root and fight its own
+	 * padding rule. */
+	.q-head .radio {
+		padding: 0.3rem 0.55rem;
 	}
 
 	.queue ol {

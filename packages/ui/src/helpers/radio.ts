@@ -210,13 +210,23 @@ export async function startRadio(
 
 	if (allTracks.length === 0) {
 		playerStore.update((state) => ({ ...state, isLoading: true }));
+		const fetchStartedAt = performance.now();
 		try {
 			const response = await fetch('/data/tracks.json');
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const tracks = (await response.json()) as Track[];
 			playerStore.update((state) => ({ ...state, allTracks: tracks }));
+			// cold-cache radio cold-start: the fetch is the whole wait the
+			// listener sees (the sample + playlist swap are synchronous)
+			logPlayerEvent('radio-fetch', {
+				count: tracks.length,
+				ms: Math.round(performance.now() - fetchStartedAt)
+			});
 		} catch (err) {
 			console.error('Radio failed to start:', err);
+			logPlayerEvent('radio-fetch-failed', {
+				message: err instanceof Error ? err.message : String(err)
+			});
 			return;
 		} finally {
 			playerStore.update((state) => ({ ...state, isLoading: false }));
