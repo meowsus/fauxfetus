@@ -40,6 +40,7 @@ declare module '@regosen/gapless-5' {
 		onnext: (from_track: string, to_track: string) => void;
 		ontimeupdate: (current_track_time: number, current_track_index: number) => void;
 		onerror: (track_path: string, error?: Error | string) => void;
+		onwaiting: (track_path: string) => void;
 		onloadstart: (track_path: string) => void;
 		onload: (track_path: string, fully_loaded: boolean) => void;
 		onunload: (track_path: string) => void;

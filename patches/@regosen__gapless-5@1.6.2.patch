@@ -1,8 +1,8 @@
 diff --git a/gapless5.js b/gapless5.js
-index 2596b2d3690075074ed9bfef40cc707dc799210e..c657314d986f6125a0b0a944da558a1fa54f7a68 100644
+index 2596b2d3690075074ed9bfef40cc707dc799210e..5cf9d0a2fcda146ab7e894065ccef3b56c7c3f87 100644
 --- a/gapless5.js
 +++ b/gapless5.js
-@@ -125,6 +125,16 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+@@ -125,6 +125,17 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
      if (request) {
        request.abort();
      }
@@ -15,11 +15,12 @@ index 2596b2d3690075074ed9bfef40cc707dc799210e..c657314d986f6125a0b0a944da558a1f
 +      audio.removeEventListener('loadedmetadata', onLoadedHTML5Metadata, false);
 +      audio.removeEventListener('canplaythrough', onLoadedHTML5Audio, false);
 +      audio.removeEventListener('error', onError, false);
++      audio.removeEventListener('waiting', onWaitingHTML5Audio, false);
 +    }
      audio = null;
      source = null;
      buffer = null;
-@@ -149,8 +159,15 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+@@ -149,8 +160,15 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
        if (error.message) {
          return error.message;
        }
@@ -37,7 +38,7 @@ index 2596b2d3690075074ed9bfef40cc707dc799210e..c657314d986f6125a0b0a944da558a1f
        }
        return error;
      }
-@@ -196,6 +213,9 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+@@ -196,6 +214,9 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
    };
  
    const onLoadedHTML5Metadata = () => {
@@ -47,3 +48,54 @@ index 2596b2d3690075074ed9bfef40cc707dc799210e..c657314d986f6125a0b0a944da558a1f
      endpos = audio.duration * 1000;
    };
  
+@@ -216,6 +237,13 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+     player.uiDirty = true;
+   };
+ 
++  const onWaitingHTML5Audio = () => {
++    if (audio === null) {
++      return;
++    }
++    player.onwaiting(this.audioPath);
++  };
++
+   this.stop = (resetPosition = false) => {
+     if (state === Gapless5State.None) {
+       return;
+@@ -515,6 +543,7 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+         audioObj.addEventListener('loadedmetadata', onLoadedHTML5Metadata, false);
+         audioObj.addEventListener('canplaythrough', onLoadedHTML5Audio, false);
+         audioObj.addEventListener('error', onError, false);
++        audioObj.addEventListener('waiting', onWaitingHTML5Audio, false);
+         // TODO: switch to audio.networkState, now that it's universally supported
+         return audioObj;
+       };
+@@ -1041,6 +1070,13 @@ function Gapless5(options = {}, deprecated = {}) { // eslint-disable-line no-unu
+    */
+   this.onerror = (track_path, error) => {};
+ 
++  /**
++   * HTML5 audio ran out of buffered data mid-playback (transient network
++   * buffering); also fires on cold starts before the first sample.
++   * @param {string} track_path - track that is buffering
++   */
++  this.onwaiting = (track_path) => {};
++
+   /**
+    * @param {string} track_path - track being loaded
+    */
+diff --git a/types/gapless5.d.ts b/types/gapless5.d.ts
+index f7d71a5871fb35b14e11d4d4ecad6a87e71025bd..e03a91c2d925101d637e841906e70190257aa0d7 100644
+--- a/types/gapless5.d.ts
++++ b/types/gapless5.d.ts
+@@ -117,6 +117,10 @@ export class Gapless5 {
+      * @param {Error | string} [error] - error object or message
+      */
+     onerror: (track_path: string, error?: Error | string) => void;
++    /**
++     * @param {string} track_path - track that is buffering
++     */
++    onwaiting: (track_path: string) => void;
+     /**
+      * @param {string} track_path - track being loaded
+      */

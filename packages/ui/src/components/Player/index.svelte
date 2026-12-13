@@ -380,6 +380,19 @@
 				monitors.markLoadEnd();
 				monitors.scheduleRecovery('error');
 			};
+			// Chrome's transient buffering: the playback position reached the
+			// end of the buffered range while the network lagged behind — the
+			// 1-2s audible stall after a ~5s head on cellular. Transport-shaped
+			// (one event per real halt); the 8s stall watchdog deliberately
+			// cannot see gaps this short.
+			player.onwaiting = (trackPath) => {
+				logPlayerEvent('waiting', {
+					dur: Math.round(player?.currentLength() ?? 0),
+					index: player?.getIndex() ?? -1,
+					pos: Math.round(player?.getPosition() ?? 0),
+					track: trackPath
+				});
+			};
 			player.onunload = (trackPath) => {
 				monitors.markLoadEnd();
 				logPlayerEvent('unload', { track: trackPath });

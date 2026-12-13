@@ -50,7 +50,8 @@ export type PlayerDiagEvent =
 	| 'switch'
 	| 'track-end'
 	| 'unload'
-	| 'visibility';
+	| 'visibility'
+	| 'waiting';
 
 export type PlayerDiagData = Record<string, string | number | boolean>;
 
