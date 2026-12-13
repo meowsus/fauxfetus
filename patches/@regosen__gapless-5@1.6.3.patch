@@ -1,0 +1,95 @@
+diff --git a/gapless5.js b/gapless5.js
+index 0ee47cc133cbd4e278e9a903f9bdc6261354b6b9..3d00219ef49ee01b073d696c2de7875d31bc9240 100644
+--- a/gapless5.js
++++ b/gapless5.js
+@@ -131,6 +131,7 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+       audio.removeEventListener('loadedmetadata', onLoadedHTML5Metadata, false);
+       audio.removeEventListener('canplaythrough', onLoadedHTML5Audio, false);
+       audio.removeEventListener('error', onError, false);
++      audio.removeEventListener('waiting', onWaitingHTML5Audio, false);
+     }
+     audio = null;
+     source = null;
+@@ -151,17 +152,27 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+     }
+   };
+ 
++  const mediaErrorCode = (error) => {
++    if (error && error.target && error.target.error && error.target.error.code) {
++      return `[MediaError ${error.target.error.code}]`;
++    }
++    return '';
++  };
++
+   const parseError = (error) => {
++    // a bare event stringifies as "[object Event]" — name its MediaError
++    // code so the diagnostics triage readout says WHY it failed
++    const code = mediaErrorCode(error);
+     if (error) {
+       if (error.message) {
+-        return error.message;
++        return code ? `${error.message} ${code}` : error.message;
+       }
+       if (error.target && error.target.error && error.target.error.message) {
+-        return error.target.error.message;
++        return code ? `${error.target.error.message} ${code}` : error.target.error.message;
+       }
+-      return error;
++      return code || error;
+     }
+-    return 'Error playing Gapless 5 audio';
++    return code || 'Error playing Gapless 5 audio';
+   };
+ 
+   const onError = (error) => {
+@@ -227,6 +238,13 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+     player.uiDirty = true;
+   };
+ 
++  const onWaitingHTML5Audio = () => {
++    if (audio === null) {
++      return;
++    }
++    player.onwaiting(this.audioPath);
++  };
++
+   this.stop = (resetPosition = false) => {
+     if (state === Gapless5State.None) {
+       return;
+@@ -526,6 +544,7 @@ function Gapless5Source(parentPlayer, parentLog, inAudioPath) {
+         audioObj.addEventListener('loadedmetadata', onLoadedHTML5Metadata, false);
+         audioObj.addEventListener('canplaythrough', onLoadedHTML5Audio, false);
+         audioObj.addEventListener('error', onError, false);
++        audioObj.addEventListener('waiting', onWaitingHTML5Audio, false);
+         // TODO: switch to audio.networkState, now that it's universally supported
+         return audioObj;
+       };
+@@ -1052,6 +1071,13 @@ function Gapless5(options = {}, deprecated = {}) { // eslint-disable-line no-unu
+    */
+   this.onerror = (track_path, error) => {};
+ 
++  /**
++   * HTML5 audio ran out of buffered data mid-playback (transient network
++   * buffering); also fires on cold starts before the first sample.
++   * @param {string} track_path - track that is buffering
++   */
++  this.onwaiting = (track_path) => {};
++
+   /**
+    * @param {string} track_path - track being loaded
+    */
+diff --git a/types/gapless5.d.ts b/types/gapless5.d.ts
+index f7d71a5871fb35b14e11d4d4ecad6a87e71025bd..e03a91c2d925101d637e841906e70190257aa0d7 100644
+--- a/types/gapless5.d.ts
++++ b/types/gapless5.d.ts
+@@ -117,6 +117,10 @@ export class Gapless5 {
+      * @param {Error | string} [error] - error object or message
+      */
+     onerror: (track_path: string, error?: Error | string) => void;
++    /**
++     * @param {string} track_path - track that is buffering
++     */
++    onwaiting: (track_path: string) => void;
+     /**
+      * @param {string} track_path - track being loaded
+      */
