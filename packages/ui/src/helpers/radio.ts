@@ -19,6 +19,17 @@ export function getAudioUrl(track: Track): string {
 	return `/audio/${track.audioUrl}`;
 }
 
+/** Loudness gain for a track, as the linear factor Gapless5's per-source
+ * source gain expects (0..1, attenuation-only by construction — the
+ * generator measures integrated LUFS and assigns negative gains for
+ * tracks above the ceiling). Missing gain — legacy pre-measurement JSON
+ * or a track at/below the ceiling — plays at unity. */
+export function getAudioGain(track: Track | undefined): number {
+	const gainDb = track?.gain;
+	if (gainDb === undefined || gainDb >= 0) return 1;
+	return Math.pow(10, gainDb / 20);
+}
+
 export function shuffle<T>(arr: T[]): T[] {
 	for (let i = arr.length - 1; i > 0; i--) {
 		const j = Math.floor(Math.random() * (i + 1));
@@ -148,7 +159,7 @@ export function topUpRadioIfNearEnd(
 	for (const track of fresh) {
 		const url = getAudioUrl(track);
 		trackMap.set(url, track);
-		player.addTrack(url);
+		player.addTrack(url, getAudioGain(track));
 	}
 	logPlayerEvent('radio-topup', { appended: fresh.length, total: playlist.length + fresh.length });
 	playerStore.update((state) => ({ ...state, playlist: [...state.playlist, ...fresh] }));

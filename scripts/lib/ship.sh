@@ -15,9 +15,11 @@ pnpm build
 # into build/, so pruning here keeps it off the live site.
 rm -rf build/audio/_DAMAGED
 
-# The freshness manifest is a CLI-only sidecar (Freshness in
-# @fauxfetus/data-generator); prune it from the build the same way.
+# The freshness manifest and the loudness cache are CLI-only sidecars
+# (Freshness + Loudness in @fauxfetus/data-generator); prune them from the
+# build the same way.
 rm -f build/data/.audio-manifest.json
+rm -f build/data/.loudness-cache.json
 
 # '/dl/' exclusion shields the server-side sidecar + its generated zip
 # cache from --delete (see server/README.md).

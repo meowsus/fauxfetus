@@ -344,8 +344,7 @@ export function buildCatalogJson(catalog: Catalog): Catalog {
 	};
 }
 
-/** Single place for IAudioMetadata → Track; imported by DataGenerator for
- * the flat tracks.json path too. */
+/** Single place for IAudioMetadata → Track (flat tracks.json path too). */
 export function metadataToTrack(
 	audioUrl: string,
 	metadata: IAudioMetadata,
@@ -383,7 +382,8 @@ export function metadataToTrack(
 }
 
 /** Catalog-shaped projection of a track (drops the optional metadata
- * payload; keeps every navigational field). */
+ * payload; keeps every navigational field plus the loudness gain — assigned
+ * before any serialization, so present on every generated track). */
 function stripTrack(track: Track) {
 	return {
 		slug: track.slug,
@@ -394,6 +394,7 @@ function stripTrack(track: Track) {
 		albumSlug: track.albumSlug,
 		albumName: track.albumName,
 		isCompilation: track.isCompilation,
-		audioUrl: track.audioUrl
+		audioUrl: track.audioUrl,
+		gain: track.gain ?? 0
 	};
 }

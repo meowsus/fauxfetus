@@ -19,9 +19,9 @@ pnpm format  # prettier auto-fix
 - `src/lib/helpers/catalog.ts`, `news.ts` — **SERVER-ONLY** (Node imports; never client-side; app-only helpers stay in `src/lib/helpers/` — shared UI helpers moved to `packages/ui/src/helpers/`). `readCatalog()` = memoized `static/data/catalog.json` reads — always use it for catalog data. `readNews()` = parse `content/news/*.md`, loud-fail on unknown slugs.
 - `src/routes/compilations/` — first-class comp/split pages (`[compSlug]` release + `[compSlug]/[trackSlug]` track). Comp/split URLs are artist-anonymous (`/compilations/{slug}[/{trackSlug}]`); own releases stay `/artists/…`. Raw path builders live in `src/lib/helpers/paths.ts` (`trackPath` / `releasePath` / `albumPath`; zip links in `downloads.ts`) — pages wrap them in `resolve()` / `asset()`. Artist pages list first-class releases under a separate "Appears on" section driven by `appearsOn`.
 - `packages/data-validator` — walks `static/audio/` (`*.mp3` case-insensitive; `_RETIRED/`/`_DAMAGED/` skipped), ffmpeg decode gate, `findUnaccountedAudio()` completeness sweep (unaccounted audio-shaped file = fatal).
-- `packages/data-generator` — depends on validator (validator never imports generator). `DataGenerator.create()` validates-or-throws; `run()` writes `static/data/*.json` (catalog, tracks, search-index, track-metadata, recommendations) + `.audio-manifest.json` (stat-only freshness snapshot; pruned from build, never ships). Missing manifest reads as drift (fresh checkouts self-heal with a full generate). Catalog = `{artists, compilations}` (comp/split records carry full performer track lists); search-index = nested artist + first-class compilation nodes (comp entries carry `kind` + the comp-placement flag on performer tracks; the client reader tolerates the legacy flat shape until the version-keyed service-worker precache rotates).
+- `packages/data-generator` — depends on validator (validator never imports generator). `DataGenerator.create()` validates-or-throws; `run()` writes `static/data/*.json` (catalog, tracks, search-index, track-metadata, recommendations) + `.audio-manifest.json` (stat-only freshness snapshot; pruned from build, never ships) + `.loudness-cache.json` (stat-keyed ebur128 measurements). Generation also runs the loudness sweep (`Loudness.ts`: ffmpeg ebur128 per not-yet-cached file under a bounded pool) and writes a per-track `gain` in dB (≤ 0) for tracks above `LOUDNESS_CEILING_LUFS` (−14; attenuation-only, applied at play time via gapless-5 per-source gain). Missing manifest reads as drift (fresh checkouts self-heal with a full generate). **Changing the ceiling constant needs a manual full `pnpm data:generate` — `--if-stale` keys on audio stats only.** Catalog = `{artists, compilations}` (comp/split records carry full performer track lists); search-index = nested artist + first-class compilation nodes (comp entries carry `kind` + the comp-placement flag on performer tracks; the client reader tolerates the legacy flat shape until the version-keyed service-worker precache rotates).
 - `scripts/data/generate.ts` / `validate.ts` — thin CLI shims (READ_PATH/WRITE_PATH, instantiate, `run()`, `process.exit()`). generate takes `--if-stale` (Freshness gate: fresh → no-op, drifted → full generate); validate is a diagnostic, never chained into shipping. The expensive ffmpeg decode lives only in generate.
-- `scripts/lint/disable-gate.mjs` — suppression ratchet (BASELINE; see Suppression lanes). `scripts/lib/preflight.sh` = check + lint + suppression gate + knip + if-stale data gate. `scripts/lib/ship.sh` = build + 404 patch + prune (`_DAMAGED`, manifest) + rsync ×2. `deploy.sh` = preflight + ship (no git state). `release.sh` = gates (arg · clean tree ≠ CHANGELOG.md · CHANGELOG updated) + preflight + git chores + ship. A failed preflight leaves no git state behind.
+- `scripts/lint/disable-gate.mjs` — suppression ratchet (BASELINE; see Suppression lanes). `scripts/lib/preflight.sh` = check + lint + suppression gate + knip + if-stale data gate. `scripts/lib/ship.sh` = build + 404 patch + prune (`_DAMAGED`, manifest, loudness-cache) + rsync ×2. `deploy.sh` = preflight + ship (no git state). `release.sh` = gates (arg · clean tree ≠ CHANGELOG.md · CHANGELOG updated) + preflight + git chores + ship. A failed preflight leaves no git state behind.
 - `scripts/build/patch-404-fallback.mjs` — idempotent `build/404.html` title + `<noscript>` patch.
 - `packages/ui` (`@fauxfetus/ui`) — canonical component library; every UI component lives here (`src/components/`, incl. Player context + radio/media-session/diagnostics helpers), imported via **named exports only** from `'@fauxfetus/ui'` (no barrel default). Mothwing tokens/reset/voices CSS = `src/css/mothwing.css`, imported by `src/app.css`. Storybook lives at root (`.storybook/`, `pnpm storybook` dev / `pnpm build-storybook`; stories = `*.stories.svelte` next to components, catalog fixtures served via `staticDirs`).
 - `src/lib/components/` is gone — never recreate it; new components go into `packages/ui`.
@@ -108,19 +108,20 @@ pnpm format  # prettier auto-fix
 
 ## Commands
 
-| Command              | Purpose                                                          | Allowed?             |
-| -------------------- | ---------------------------------------------------------------- | -------------------- |
-| `pnpm dev`           | Start dev server                                                 | No                   |
-| `pnpm build`         | Production build to `./build/` (rarely needed; see verification) | Yes                  |
-| `pnpm preview`       | Preview production build locally                                 | Yes                  |
-| `pnpm check`         | Type-check (svelte-check + tsc, every tsconfig project)          | After every change   |
-| `pnpm lint`          | Prettier check + ESLint                                          | After every change   |
-| `pnpm knip`          | Dead-code audit (unused files/exports/dependencies)              | After every change   |
-| `pnpm format`        | Format all files with Prettier                                   | After every change   |
-| `pnpm data:generate` | Regenerate catalog/tracks JSON from audio (`--if-stale` gate)    | After changing audio |
-| `pnpm data:validate` | Read-only diagnostic (validate + ffmpeg decode)                  | Yes                  |
-| `pnpm deploy`        | Preflight + ship to server                                       | No, never            |
-| `pnpm release`       | Gates + preflight + version/commit/tag/push + ship               | No, never            |
+| Command              | Purpose                                                                      | Allowed?             |
+| -------------------- | ---------------------------------------------------------------------------- | -------------------- |
+| `pnpm dev`           | Start dev server                                                             | No                   |
+| `pnpm build`         | Production build to `./build/` (rarely needed; see verification)             | Yes                  |
+| `pnpm preview`       | Preview production build locally                                             | Yes                  |
+| `pnpm check`         | Type-check (svelte-check + tsc, every tsconfig project)                      | After every change   |
+| `pnpm lint`          | Prettier check + ESLint                                                      | After every change   |
+| `pnpm knip`          | Dead-code audit (unused files/exports/dependencies)                          | After every change   |
+| `pnpm format`        | Format all files with Prettier                                               | After every change   |
+| `pnpm data:generate` | Regenerate catalog/tracks JSON from audio (`--if-stale` gate)                | After changing audio |
+| `pnpm data:measure`  | Read-only loudness sweep + ceiling checkpoint report (writes only the cache) | Yes                  |
+| `pnpm data:validate` | Read-only diagnostic (validate + ffmpeg decode)                              | Yes                  |
+| `pnpm deploy`        | Preflight + ship to server                                                   | No, never            |
+| `pnpm release`       | Gates + preflight + version/commit/tag/push + ship                           | No, never            |
 
 ## Common tasks
 

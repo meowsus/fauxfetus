@@ -18,6 +18,7 @@
 	} from '../../helpers/player-diagnostics';
 	import { createPlayerMonitors } from '../../helpers/player-watchdog';
 	import {
+		getAudioGain,
 		getAudioUrl,
 		queueDrawerRows,
 		RADIO_PLAYLIST_SIZE,
@@ -138,7 +139,7 @@
 		for (const track of tracks) {
 			const url = getAudioUrl(track);
 			trackMap.set(url, track);
-			player.addTrack(url);
+			player.addTrack(url, getAudioGain(track));
 		}
 
 		// Update store
@@ -409,6 +410,10 @@
 				const data: PlayerDiagData = {
 					dur: Math.round(player?.currentLength() ?? 0),
 					full: fullyLoaded,
+					// Linear gain factored into this track's playback — 1 when the
+					// track is at/below ceiling (or legacy JSON without one), < 1
+					// when the measured-loudness attenuation is live.
+					gain: getAudioGain(trackMap.get(trackPath)),
 					track: trackPath
 				};
 				if (loadStartMs >= 0) {

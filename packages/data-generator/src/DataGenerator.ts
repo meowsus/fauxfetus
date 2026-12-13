@@ -14,6 +14,17 @@ import {
 	type MetadataDictionary
 } from './CatalogBuilder';
 import { Freshness, MANIFEST_FILENAME } from './Freshness';
+import {
+	LOUDNESS_CACHE_FILENAME,
+	LoudnessSweeper,
+	gainForLoudness,
+	readLoudnessCache,
+	summarizeLoudness,
+	writeLoudnessCache,
+	type LoudnessCache,
+	type LoudnessSummary,
+	type LoudnessSweep
+} from './Loudness';
 import { buildComposerSets, buildRecommendations } from './Recommendations';
 import type { SearchIndexFile } from './SearchIndex';
 import { buildTrackMetadataLookup } from './TrackMetadata';
@@ -30,6 +41,10 @@ export class DataGenerator {
 
 	private metadataDictionary: MetadataDictionary = {};
 	private catalog: Catalog = { artists: [], compilations: [] };
+
+	/** Serialized gain per audioUrl, assigned from the loudness sweep and
+	 * consulted by every serialized track surface (catalog + tracks.json). */
+	private gainByAudioUrl = new Map<string, number>();
 
 	private constructor(readPath: string, writePath: string) {
 		this.readPath = readPath;
@@ -100,6 +115,13 @@ export class DataGenerator {
 		await fs.writeJson(path.join(this.writePath, MANIFEST_FILENAME), files);
 	}
 
+	/** Rewrite the loudness cache after every successful generation (same
+	 * lifecycle as the freshness manifest: CLI-only sidecar, read back
+	 * before the next run's emptyWritePath). */
+	private async writeLoudnessCacheJson(cache: LoudnessCache): Promise<void> {
+		await writeLoudnessCache(path.join(this.writePath, LOUDNESS_CACHE_FILENAME), cache);
+	}
+
 	private sortMp3MetadataByPath(): void {
 		this.mp3Metadata.sort((a, b) => {
 			return a[0].localeCompare(b[0]);
@@ -123,10 +145,47 @@ export class DataGenerator {
 
 	private async writeTracksJson(): Promise<void> {
 		const tracks = [...this.mp3Metadata, ...this.compilationsMp3Metadata].map(
-			([audioUrl, metadata]) => metadataToTrack(audioUrl, metadata, true)
+			([audioUrl, metadata]) => {
+				const track = metadataToTrack(audioUrl, metadata, true);
+				track.gain = this.serializedGain(audioUrl);
+				return track;
+			}
 		);
 
 		await fs.writeJson(path.join(this.writePath, 'tracks.json'), tracks);
+	}
+
+	/** Serialized attenuation for one track, from the loudness sweep: a
+	 * missing measurement is an invariant failure, not a silent 0 — the
+	 * sweep covers the corpus, every tuple path must be in it. */
+	private serializedGain(audioUrl: string): number {
+		const gain = this.gainByAudioUrl.get(audioUrl);
+		if (gain === undefined) {
+			throw new Error(`Invariant violated: no loudness gain assigned for '${audioUrl}'`);
+		}
+		return gain;
+	}
+
+	/** Gain map from the sweep's raw measurements, then applied onto the
+	 * built catalog's Track objects (stripTrack serializes them by field). */
+	private assignGains(sweep: LoudnessSweep): void {
+		this.gainByAudioUrl.clear();
+		for (const [audioUrl, measurement] of sweep.measurements) {
+			this.gainByAudioUrl.set(audioUrl, gainForLoudness(measurement.i));
+		}
+
+		for (const artist of this.catalog.artists) {
+			for (const album of artist.albums) {
+				for (const track of album.tracks) {
+					track.gain = this.serializedGain(track.audioUrl);
+				}
+			}
+		}
+		for (const compilation of this.catalog.compilations) {
+			for (const track of compilation.tracks) {
+				track.gain = this.serializedGain(track.audioUrl);
+			}
+		}
 	}
 
 	/**
@@ -183,8 +242,17 @@ export class DataGenerator {
 		await fs.writeJson(path.join(this.writePath, 'recommendations.json'), graph);
 	}
 
-	async run(): Promise<void> {
+	async run(
+		options: { onProgress?: (done: number, total: number) => void } = {}
+	): Promise<LoudnessSummary> {
 		await this.ensurePathsExist();
+
+		// The loudness cache lives in the write dir this run is about to
+		// wipe — read it in first, rewrite it after generation.
+		const previousLoudness = await readLoudnessCache(
+			path.join(this.writePath, LOUDNESS_CACHE_FILENAME)
+		);
+
 		await this.emptyWritePath();
 		this.sortMp3MetadataByPath();
 		this.metadataDictionary = buildMetadataDictionary(this.mp3Metadata);
@@ -201,11 +269,22 @@ export class DataGenerator {
 		this.catalog = { artists, compilations };
 		sortCatalog(this.catalog);
 
+		// Loudness sweep — expensive on a cold cache, stat-keyed on a warm
+		// one — then one-sided gains on every serialized track surface.
+		const sweep = await new LoudnessSweeper(this.readPath).sweep(
+			previousLoudness,
+			options.onProgress
+		);
+		this.assignGains(sweep);
+
 		await this.writeCatalogJson();
 		await this.writeTrackMetadataJson();
 		await this.writeTracksJson();
 		await this.writeSearchIndexJson();
 		await this.writeRecommendationsJson();
 		await this.writeAudioManifest();
+		await this.writeLoudnessCacheJson(sweep.cache);
+
+		return summarizeLoudness(sweep);
 	}
 }

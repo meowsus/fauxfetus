@@ -65,9 +65,9 @@ declare module '@regosen/gapless-5' {
 		isPlaying: () => boolean;
 
 		// Track management
-		addTrack: (audioPath: string) => void;
-		insertTrack: (point: number, audioPath: string) => void;
-		replaceTrack: (point: number, audioPath: string) => void;
+		addTrack: (audioPath: string, gain?: number) => void;
+		insertTrack: (point: number, audioPath: string, gain?: number) => void;
+		replaceTrack: (point: number, audioPath: string, gain?: number) => void;
 		removeTrack: (pointOrPath: number | string) => void;
 		removeAllTracks: (flushPlaylist?: boolean) => void;
 

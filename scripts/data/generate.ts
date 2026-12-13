@@ -1,4 +1,9 @@
-import { DataGenerator, Freshness, type FreshnessReport } from '@fauxfetus/data-generator';
+import {
+	DataGenerator,
+	Freshness,
+	LOUDNESS_CEILING_LUFS,
+	type FreshnessReport
+} from '@fauxfetus/data-generator';
 import path from 'path';
 
 const CWD = process.cwd();
@@ -62,7 +67,27 @@ try {
 	}
 
 	const generator = await DataGenerator.create(READ_PATH, WRITE_PATH);
-	await generator.run();
+
+	// The loudness sweep measures one ffmpeg ebur128 decode per not-yet-
+	// cached file under a bounded pool — incremental progress on a single
+	// reused line, then a fresh line so the summary stays greppable.
+	const progress = { shown: false };
+	const loudness = await generator.run({
+		onProgress: (done, total) => {
+			if (done === total || done % 500 === 0) {
+				progress.shown = true;
+				process.stdout.write(`\r measuring ${done}/${total} files…`);
+			}
+		}
+	});
+	if (progress.shown) process.stdout.write('\r' + ' '.repeat(50) + '\r\n');
+
+	console.log(
+		`Loudness @ ${LOUDNESS_CEILING_LUFS} LUFS ceiling: ${loudness.attenuated}/${loudness.files} tracks ` +
+			`attenuated (max pull ${loudness.maxAttenuation} dB; median ${loudness.median} LUFS, loudest ` +
+			`${loudness.loudest} LUFS; ${loudness.measured} measured, ${loudness.cached} cached, ` +
+			`${loudness.damaged} damaged-but-recoverable)`
+	);
 } catch (error) {
 	// Validation errors are pre-formatted with their own report; this
 	// prevents Node from dumping a stack trace on top of the report.

@@ -56,6 +56,15 @@ export interface Track {
 	isCompilation: boolean;
 
 	audioUrl: string;
+
+	/** Playback attenuation in dB (≤ 0, 0.1 dB granularity): tracks measured
+	 * louder than the generator's loudness ceiling (DataGenerator's
+	 * Loudness module) are pulled down at play time through gapless-5's
+	 * per-source gain; 0 = at/below the ceiling, untouched. Present on
+	 * every track of a generated catalog; optional in the type so legacy
+	 * pre-gain JSON plays at unity on the client. */
+	gain?: number;
+
 	metadata?: IAudioMetadata;
 }
 

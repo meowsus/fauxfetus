@@ -19,6 +19,7 @@
 		"lint": "prettier --check . && eslint . --max-warnings 0",
 		"knip": "knip",
 		"data:generate": "tsx ./scripts/data/generate.ts",
+		"data:measure": "tsx ./scripts/data/measure.ts",
 		"data:validate": "tsx ./scripts/data/validate.ts",
 		"deploy": "./scripts/deploy.sh",
 		"release": "./scripts/release.sh",

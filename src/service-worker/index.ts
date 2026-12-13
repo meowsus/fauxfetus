@@ -60,7 +60,8 @@ const ASSETS = [...immutable, ...assets]
 			pathname !== '/data/catalog.json' &&
 			pathname !== '/data/track-metadata.json' &&
 			pathname !== '/data/recommendations.json' &&
-			pathname !== '/data/.audio-manifest.json'
+			pathname !== '/data/.audio-manifest.json' &&
+			pathname !== '/data/.loudness-cache.json'
 		);
 	});
 
