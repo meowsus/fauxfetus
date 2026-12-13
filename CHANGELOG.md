@@ -1,3 +1,8 @@
+# v3.3.0 - December 13, 2026
+
+- Improve & re-enable player logging
+- Normalize audio
+
 # v3.2.0 - December 6, 2026
 
 - Rebuild the catalog: comps & splits are first-class releases with their own pages
