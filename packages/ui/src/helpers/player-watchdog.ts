@@ -11,6 +11,15 @@
  * The engine handle and the app's `isPlaying` read are passed explicitly —
  * context APIs are init-only, and this helper must stay a pure factory
  * (see helpers/radio for the same pattern).
+ *
+ * Load patience (2026-12-12 car log): the original 2.5s recovery window
+ * could not distinguish a parked-dead source from a merely slow in-flight
+ * load — on a weak mobile connection every hop discarded the buffering
+ * load and armed another 2.5s deadline on the next track, a self-
+ * sustaining skip cascade (8 recoveries, dur:0 pos:0, nine tracks in
+ * ~22s) that ended only when one load squeaked under 1.6s. At the
+ * deadline a load still in flight is buffering, not parked: the check
+ * defers once onto an extended window before concluding hung.
  */
 import type { Gapless5 } from '@regosen/gapless-5';
 import { logPlayerEvent } from './player-diagnostics';
@@ -20,11 +29,18 @@ const WATCHDOG_TICK_MS = 2000;
 const FROZEN_AFTER_MS = 8000;
 const FROZEN_MOVE_THRESHOLD_MS = 250;
 const RECOVER_AFTER_MS = 2500;
+/** One-shot patience extension for an in-flight load, on top of the base
+ * deadline: 2.5s + 7.5s ≈ 10s before a never-loaded track is hung. */
+const EXTENDED_RECOVER_MS = 7500;
 
 /** Handles the Player component keeps: it constructs the monitors, fires
  * start/cancel/schedule from its callbacks, and stops everything on unmount. */
 interface PlayerMonitors {
 	cancelRecovery(): void;
+	/** onloadstart: a load is in flight anywhere in the engine. */
+	markLoadStart(): void;
+	/** onload/onerror: the in-flight load resolved (full or failed). */
+	markLoadEnd(): void;
 	scheduleRecovery(cause: 'error' | 'switch'): void;
 	startWatchdog(): void;
 	stop(): void;
@@ -49,6 +65,8 @@ export function createPlayerMonitors(
 	storePlaying: () => boolean
 ): PlayerMonitors {
 	const state = {
+		/** whether this arm already spent its one patience extension */
+		extendedPatience: false,
 		/** watchdog: clock the current frozen candidate started holding. */
 		frozenAt: null as number | null,
 		/** watchdog: which signature is being clocked right now. */
@@ -56,6 +74,11 @@ export function createPlayerMonitors(
 		/** watchdog: which signature has already been logged and never reset. */
 		frozenLogged: null as 'mismatch' | 'stall' | null,
 		lastWatchedPos: 0,
+		/** load-started without load/error: partial buffered playback keeps
+		 * the load open, so only the play callback (not onload) reliably
+		 * ends the patience. Imprecise on preloads is fine — worst case is
+		 * one extra patience extension on a genuinely dead source. */
+		loadPending: false,
 		recoveryTimer: null as ReturnType<typeof setTimeout> | null,
 		watchdogId: null as ReturnType<typeof setInterval> | null
 	};
@@ -107,27 +130,47 @@ export function createPlayerMonitors(
 	// Evidence from the 2026-11-27 car log: a preload can fail with
 	// MEDIA_ELEMENT_ERROR (Chrome rejects the decode mid-file), the source
 	// latches into the engine's terminal Error state, and the next advance
-	// onto it parks the session SILENTLY — no play callback, no new error.
-	// Any later skip inherits the dead wasPlaying, so the ride stays mute
-	// until an app restart. The park signature is decidable: a switch/error
-	// landed, then neither a play nor a load-start follows within 2.5s while
-	// the app still believes it is playing. Any sign of life cancels the
-	// check; on fire, hop forward with forcePlay to the next healthy track.
+	// onto it parks the session SILENTLY — no play callback, no new error,
+	// and no fresh load either (the failed source never reloads). Any later
+	// skip inherits the dead wasPlaying, so the ride stays mute until an
+	// app restart. The park signature is decidable: a switch/error landed,
+	// then neither a play nor a load-start follows within 2.5s while the
+	// app still believes it is playing — hop forward with forcePlay.
+	//
+	// A load that DID start is the competing 2026-12-12 signature (slow
+	// mobile data): give it one patience extension before concluding hung,
+	// so weak networks can finish buffering instead of being skipped in a
+	// load-restarting loop.
+	function fireRecovery(cause: 'error' | 'switch'): void {
+		const player = engine();
+		if (!player) return;
+		// engine playing/starting (incl. queued play) or an honest
+		// user pause — not the park signature
+		if (player.isPlaying() || !storePlaying()) return;
+		if (state.loadPending && !state.extendedPatience) {
+			// buffering, not parked: defer once, then judge hung
+			state.extendedPatience = true;
+			state.recoveryTimer = setTimeout(() => {
+				state.recoveryTimer = null;
+				fireRecovery(cause);
+			}, EXTENDED_RECOVER_MS);
+			return;
+		}
+		logPlayerEvent('recover', {
+			cause,
+			from: player.getTrack(),
+			index: player.getIndex(),
+			waited: state.extendedPatience
+		});
+		player.next(null, true, null);
+	}
+
 	function scheduleRecovery(cause: 'error' | 'switch'): void {
 		cancelRecovery();
+		state.extendedPatience = false;
 		state.recoveryTimer = setTimeout(() => {
 			state.recoveryTimer = null;
-			const player = engine();
-			if (!player) return;
-			// engine playing/starting (incl. queued play) or an honest
-			// user pause — not the park signature
-			if (player.isPlaying() || !storePlaying()) return;
-			logPlayerEvent('recover', {
-				cause,
-				from: player.getTrack(),
-				index: player.getIndex()
-			});
-			player.next(null, true, null);
+			fireRecovery(cause);
 		}, RECOVER_AFTER_MS);
 	}
 
@@ -136,6 +179,17 @@ export function createPlayerMonitors(
 			clearTimeout(state.recoveryTimer);
 			state.recoveryTimer = null;
 		}
+	}
+
+	/** A load started anywhere in the engine: buffering is life. The flag
+	 * only shapes the recovery check (see loadPending) and outlives the
+	 * timer — play/pause cancel the timer but not the evidence. */
+	function markLoadStart(): void {
+		state.loadPending = true;
+	}
+
+	function markLoadEnd(): void {
+		state.loadPending = false;
 	}
 
 	function stop(): void {
@@ -149,5 +203,12 @@ export function createPlayerMonitors(
 		state.watchdogId = null;
 	}
 
-	return { cancelRecovery, scheduleRecovery, startWatchdog, stop };
+	return {
+		cancelRecovery,
+		markLoadEnd,
+		markLoadStart,
+		scheduleRecovery,
+		startWatchdog,
+		stop
+	};
 }

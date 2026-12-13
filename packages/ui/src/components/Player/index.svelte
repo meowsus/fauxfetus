@@ -377,18 +377,22 @@
 				// payloads pass through verbatim
 				data['message'] = error instanceof Error ? error.message : String(error);
 				logPlayerEvent('error', data);
+				monitors.markLoadEnd();
 				monitors.scheduleRecovery('error');
 			};
 			player.onunload = (trackPath) => {
+				monitors.markLoadEnd();
 				logPlayerEvent('unload', { track: trackPath });
 			};
 			player.onloadstart = (trackPath) => {
 				monitors.cancelRecovery();
+				monitors.markLoadStart();
 				loadStartMs = performance.now();
 				logPlayerEvent('load-start', { track: trackPath });
 			};
 			player.onload = (trackPath, fullyLoaded) => {
 				monitors.cancelRecovery();
+				monitors.markLoadEnd();
 				const data: PlayerDiagData = {
 					dur: Math.round(player?.currentLength() ?? 0),
 					full: fullyLoaded,
