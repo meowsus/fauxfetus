@@ -210,12 +210,25 @@ function sanitize(data: PlayerDiagData): PlayerDiagData {
 	);
 }
 
+/** Whether the page is currently hidden — the client proxy for
+ * "backgrounded" (the dump head's visibility is only the state at dump
+ * time). Guarded like browserEnv so non-browser hosts read false. */
+function pageHidden(): boolean {
+	const g = globalThis as { document?: { visibilityState?: string } };
+	return g.document?.visibilityState === 'hidden';
+}
+
 /** Append one transport event to the ring buffer, persist it, and snapshot
- * incidents so an early bad session outlives a later healthy one. */
+ * incidents so an early bad session outlives a later healthy one. Entries
+ * written while the page is hidden gain a `bg: true` stamp: backgrounded
+ * playback is where browsers throttle timers and network work, so every
+ * event self-describes the regime it fired under — a dump shows the
+ * "worse when backgrounded" pattern without interleaving transitions. */
 export function logPlayerEvent(event: PlayerDiagEvent, data?: PlayerDiagData): void {
 	const list = load();
+	const carry = pageHidden() ? { ...data, bg: true } : data;
 	const entry: PlayerDiagEntry = { e: event, s: sessionId(), t: new Date().toISOString() };
-	if (data) entry.d = sanitize(data);
+	if (carry) entry.d = sanitize(carry);
 	list.push(entry);
 	// incidents snapshot before the ring trim, so a tail rides along: the
 	// last ~30 entries ending at the incident itself
@@ -244,6 +257,7 @@ export function getPlayerDiagnosticDump(): string {
 	const list = load();
 	const shots = loadIncidents();
 	const { online, ua, visibility } = browserEnv();
+	const bgEvents = list.filter(({ d }) => d?.['bg'] === true).length;
 	const counts = new Map<PlayerDiagEvent, number>();
 	for (const { e } of list) counts.set(e, (counts.get(e) ?? 0) + 1);
 	const tally = [...counts.entries()]
@@ -254,7 +268,7 @@ export function getPlayerDiagnosticDump(): string {
 		`fauxfetus player diagnostics — ${new Date().toISOString()}`,
 		`build: ${buildSha()} · session: ${sessionId()}`,
 		`ua: ${ua}`,
-		`online: ${online} · visibility: ${visibility}`,
+		`online: ${online} · visibility: ${visibility} · backgrounded events: ${bgEvents}/${list.length}`,
 		`ring: ${list.length} entries${tally ? ` — ${tally}` : ''}`,
 		`incidents: ${shots.length}`
 	];
