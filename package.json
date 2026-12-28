@@ -33,7 +33,7 @@
 		"@fauxfetus/data-validator": "workspace:",
 		"@fauxfetus/ui": "workspace:",
 		"@storybook/addon-a11y": "^10.6.9",
-		"@storybook/addon-docs": "^10.6.9",
+		"@storybook/addon-docs": "^11.0.0",
 		"@storybook/addon-svelte-csf": "^5.1.6",
 		"@storybook/sveltekit": "^10.6.9",
 		"@sveltejs/adapter-static": "^4.0.1",
